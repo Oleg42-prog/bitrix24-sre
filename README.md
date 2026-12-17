@@ -1,1 +1,41 @@
 # bitrix24-sre
+
+## HTTP collector: production smoke check
+
+Requires Linux, Bash, awk, GNU coreutils and `flock`. The input must use the Nginx `b24perf` format with `time`, `status` and `rt` fields.
+
+1. Copy both files from `src/service/` to `/opt/bitrix24-sre/src/service/`, preserving LF line endings. Keep scripts outside the public website directory.
+2. Choose a dedicated storage directory outside the website. The example uses `/var/lib/bitrix24-sre`. Check available space and inodes first:
+
+   ```bash
+   df -h /var/lib
+   df -i /var/lib
+   ```
+
+3. Run one bounded collection manually:
+
+   ```bash
+   sudo timeout --kill-after=5s 45s nice -n 10 bash \
+       /opt/bitrix24-sre/src/service/collect-http.sh \
+       /var/log/nginx/perfomance.log \
+       /var/lib/bitrix24-sre \
+       1048576
+   ```
+
+The collector only reads the source log; it does not change Nginx or restart services. It creates its output and state directories automatically. The first run starts at the beginning of the **current log file**, not at its end. The last argument limits input to 1 MiB per run; omitting it uses 8 MiB. This is an input limit, not a strict memory or I/O limit.
+
+### Check the result
+
+- The summary shows `read`, `accepted` and `rejected` record counts, plus unread `remaining` bytes. An unfinished final line waits for a later run.
+- Request data: `/var/lib/bitrix24-sre/data/http/batch-*/YYYY-MM-DD.tsv`. Each row contains three tab-separated fields: UTC timestamp, HTTP status, request duration in seconds. URLs and original messages are not copied.
+- Batch metadata: `stats.tsv`, `checkpoint.tsv` and, when needed, `rejected.tsv` containing source offsets and rejection reasons.
+- Persistent state: `/var/lib/bitrix24-sre/state/http/`. Possible truncation/rewrite gaps are recorded in `gaps.tsv`.
+
+Repeat the **same command with the same storage directory** to resume. Do not delete or edit state to retry a failed run: it prevents duplicate collection.
+
+Exit codes: `0` = completed, `2` = malformed records counted and skipped (valid data was saved), `75` = another collector holds the lock, `124` = timeout. Investigate other nonzero results before continuing.
+
+### Limits
+
+- Renamed logs must remain readable in the same directory until consumed. Compressed archives are not supported. Missing previous sources or detected ambiguous rotations stop collection rather than silently skipping ahead.
+- No scheduling, retention, compression or automatic disk cleanup is configured. Watch storage growth and collection backlog; assess production CPU, memory and I/O before scheduling repeated runs.
