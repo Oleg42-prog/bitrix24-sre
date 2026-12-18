@@ -1,5 +1,7 @@
 # bitrix24-sre
 
+Bash collectors and CLI reports for file-based Bitrix24 monitoring. Collection and reporting are separate; reports read saved history rather than querying applications. The current implementation supports manual HTTP and application collection. Scheduling, Heartbeat, automatic retention and infrastructure collection are not configured.
+
 ## HTTP collector: production smoke check
 
 Requires Linux, Bash, awk, GNU coreutils and `flock`. The input must use the Nginx `b24perf` format with `time`, `status` and `rt` fields.
@@ -72,3 +74,132 @@ The report reads committed batches only, including normalized `.tsv.gz` files wh
 Temporary files use `TMPDIR` (default `/tmp`). The sort buffer is 32 MiB, not a total memory limit; long periods may need substantial temporary disk space and more than the example's 60-second timeout. Start with `1h` on production.
 
 Exit codes: `0` = report generated, `2` = malformed stored rows were excluded and the report is incomplete, `124` = timeout. Investigate other nonzero results. For command syntax, run `bash /opt/bitrix24-sre/src/service/report-http.sh --help`.
+
+## Application collectors
+
+Requires Linux, Bash, **GNU awk (`gawk`)**, GNU coreutils and `flock`. Web status collection also needs `curl` with `%{stderr}` support (7.63 or later); database status collection needs a MySQL/Percona 8.0-compatible `mysql` client. `gzip` is needed to read compressed normalized data. These scripts do not require sysstat, gnuplot, perf or iotop.
+
+Copy the **entire `src/application/` directory**, including `common.sh` and every `.awk` file, to `/opt/bitrix24-sre/src/application/`, preserving LF line endings. Keep `src/service/` alongside it if the application report should include existing HTTP data. All deployment paths below are examples; keep scripts, credentials and storage outside the public website directory.
+
+Use a separate `SOURCE_ID` for each source, including its server role. IDs contain 1-64 lowercase letters, digits, underscores or hyphens and must start with a letter or digit. Log IDs are bound to their kind, absolute path and source timezone; status IDs are bound to their endpoint/client configuration path. Repeat runs with the same ID and storage. Do not delete state to retry a failed run or reuse an ID for an unrelated source.
+
+### Application logs
+
+One incremental collector supports six log kinds:
+
+| Kind | Suggested source ID | Source |
+|---|---|---|
+| `nginx_error` | `portal-nginx-error` | Nginx error log |
+| `apache_error` | `portal-apache-error` | Apache error log |
+| `php_error` | `portal-php-error` | PHP error log; verify that the configured file is actually receiving messages |
+| `bitrix_exception` | `portal-bitrix-exceptions` | Bitrix24 exception log, currently `/var/log/php/exceptions.log` |
+| `mysql_error` | `db-main-error` | Main database server's `/var/log/mysql/error.log` |
+| `mysql_slow` | `db-main-slow` | Main database server's `/var/lib/mysql-files/slow.log` |
+
+Replace the placeholder log path and `SOURCE_TIMEZONE` before running:
+
+```bash
+sudo timeout --kill-after=5s 45s nice -n 10 bash \
+    /opt/bitrix24-sre/src/application/collect-log.sh \
+    nginx_error \
+    portal-nginx-error \
+    /absolute/path/to/nginx-error.log \
+    /var/lib/bitrix24-sre \
+    SOURCE_TIMEZONE \
+    1048576
+```
+
+`SOURCE_TIMEZONE` must be `UTC` or an installed IANA timezone such as `Europe/Moscow`, matching timestamps without an explicit offset. Do not assume the example timezone matches the server. ISO timestamps with an offset are converted to UTC; a named timezone in PHP records must match the supplied zone unless it is UTC/GMT. Supported headers include standard Nginx, Apache and PHP timestamps, Bitrix24 date/exception headers, and MySQL ISO timestamps and slow-query headers. Custom formats may be rejected and need adaptation.
+
+- The first run starts at the beginning of the current file. The example reads at most 1 MiB; the default is 8 MiB and the maximum is 64 MiB per run. These are input limits, not hard memory or I/O limits.
+- The summary shows `read`, `events`, `rejected`, `ignored` and unread `remaining` bytes. `ignored` includes blank lines, stack/body lines and SQL text that is intentionally not retained. Unparsed or unattributed lines are counted without saving their contents or guessing timestamps.
+- Incomplete lines and incomplete slow-query headers wait for a later run. If a complete record cannot fit in the configured input limit, collection stops without advancing its checkpoint.
+- Renamed sources must remain readable in the same directory until consumed. Compressed source logs are not supported. Missing previous sources or detected ambiguous rotations stop collection. Truncation/rewrite records a possible gap; identical rewritten prefixes may be undetectable.
+- Only UTC timestamps, source IDs, kinds, severity levels, categories, allowlisted error codes and slow-query measurements are saved. Original messages, hostnames, paths from records, SQL and stack traces are not copied. Error categories are heuristics, not root-cause diagnoses.
+
+Run database log collectors on the **main database server**, not against the portal server's local MySQL. The existing main slow log has a confirmed threshold of 5 seconds; the collector does not change it or enable any logging.
+
+### Nginx and Apache status
+
+Only loopback HTTP URLs using `127.0.0.1` or `[::1]` are accepted. Redirects and proxies are not used. The URLs and ports below are examples, **not confirmed working endpoints**:
+
+```bash
+sudo timeout --kill-after=5s 20s nice -n 10 bash \
+    /opt/bitrix24-sre/src/application/collect-web-status.sh \
+    nginx portal-nginx \
+    http://127.0.0.1/nginx-status \
+    /var/lib/bitrix24-sre
+```
+
+```bash
+sudo timeout --kill-after=5s 20s nice -n 10 bash \
+    /opt/bitrix24-sre/src/application/collect-web-status.sh \
+    apache portal-apache \
+    'http://127.0.0.1:8080/server-status?auto' \
+    /var/lib/bitrix24-sre
+```
+
+An optional `HOST_HEADER` after the storage argument selects the required virtual host. For Apache, an additional `MAX_WORKERS` argument records the **verified active** `MaxRequestWorkers`; use `-` for an omitted host header when supplying this limit. Do not copy an unverified limit from a configuration search. Without it, worker capacity remains unknown: `BusyWorkers + IdleWorkers` is not the configured limit.
+
+The collector saves Nginx connections and cumulative counters, or Apache busy/idle workers, uptime and available request/traffic counters. Each request has an 8-second total timeout and a 64 KiB response limit. Read failures are saved separately from successful snapshots and do not prove portal downtime.
+
+These scripts do not enable or secure status endpoints. Verify local access and external isolation separately; behind a local Nginx proxy, Apache `Require local` alone does not establish that isolation. This installation uses PHP as an Apache module, so PHP-FPM status, queue metrics and slow stacks are not collected.
+
+### Main database counters
+
+Use an approved dedicated monitoring account and a private MySQL defaults file with owner read access and no group/other access, normally `0600` or `0400`. Configure its `[client]` connection settings for the **actual main database server**, not accidentally for the portal's local database. Keep passwords out of command arguments, shell history and monitoring output. Account creation, grants and TLS settings are separate deployment decisions; the collector does not configure them.
+
+With an existing protected defaults file:
+
+```bash
+sudo timeout --kill-after=5s 20s nice -n 10 bash \
+    /opt/bitrix24-sre/src/application/collect-db-status.sh \
+    db-main \
+    /etc/bitrix24-sre/mysql-monitor.cnf \
+    /var/lib/bitrix24-sre
+```
+
+One connection executes `SHOW GLOBAL STATUS` and `SHOW GLOBAL VARIABLES` for a fixed list: connections and their configured limit, running threads, query/connection/error counters, available InnoDB row-lock counters, traffic, slow-query count, uptime and server UUID. Business tables are not read; process lists, EXPLAIN and General Query Log are not used. Optional counters absent from the response remain unavailable rather than becoming zero.
+
+The client has a 4-second connect timeout, a 12-second outer command timeout and a 64 KiB response limit. Saved failures contain a short reason and result code, not raw client error messages or credentials.
+
+### Saved application data and exit codes
+
+Under the selected storage directory:
+
+- `data/application/logs/SOURCE_ID/batch-*/`: `events.tsv`, `stats.tsv`, `checkpoint.tsv` and optional `rejected.tsv` with offsets/reasons only. Events contain time, source ID, kind, level, category, query duration/lock time, rows examined/sent and code; unavailable fields are `-`.
+- `data/application/status/SOURCE_ID/batch-*/`: `snapshot.tsv` with time, source ID, kind, outcome, reason, result code and elapsed seconds; `metrics.tsv` contains metric/value pairs. Failed snapshots have no metrics.
+- `state/application/logs/SOURCE_ID/`: source binding, lock, checkpoint and possible `gaps.tsv`.
+- `state/application/status/SOURCE_ID/`: source binding and lock.
+
+Batches are published atomically; unfinished `.pending.*` directories are not report input. Preserve batch metadata and working state. No automatic scheduling, compression, cleanup, retention limits or collector run history is implemented. Check storage space, growth and backlog before repeated production runs. Each server keeps its own local history; there is no automatic cross-server transfer or combined report.
+
+Collector exit codes: `0` = collection completed; `2` = unparsed log lines were counted, or a status read failure was saved; `75` = lock held. An external timeout normally returns `124` and may leave no new snapshot. Investigate other nonzero results. A successful manual run does not establish continuous observation.
+
+## Application report
+
+```bash
+sudo timeout --kill-after=5s 60s nice -n 10 bash \
+    /opt/bitrix24-sre/src/application/report-application.sh \
+    /var/lib/bitrix24-sre \
+    1h
+```
+
+Periods are `1h` (default), `24h`, `7d`, `30d`, or two exact UTC timestamps, as in the HTTP report. Start is inclusive and end exclusive. The report reads saved application batches only; if `data/http/` exists, it also invokes the sibling HTTP report for the same period. It does not query endpoints, connect to MySQL, reread source logs or modify storage.
+
+The report shows event categories, levels and known codes; selected slow-query counts, mean/max duration and row/lock totals; successful/failed snapshots and their latest timestamps; gauge last/min/max values; counter deltas and weighted rates; and a UTC timeline. Timeline buckets are 1 minute for periods up to an hour, 1 hour up to a day, and 1 day for longer periods.
+
+Interpretation limits:
+
+- Coverage remains `Unknown`. Log freshness cannot be inferred from the last error event, and absent data is not success. Rejection, ignored-line, gap and malformed-data counts describe all retained application history, not only the selected period.
+- Rates require consecutive successful snapshots at most 90 seconds apart. Read failures, detected resets and nonpositive/long intervals break rate calculation. Nginx has no uptime marker, so some counter resets cannot be detected.
+- Nginx Waiting is idle keep-alive, not a request queue. Apache worker utilization is calculated only when a verified limit was supplied.
+- Slow log is a selected subset: its durations are not SQL-wide latency or percentiles. MySQL Questions and Queries are separate counters and include monitoring activity.
+
+Normalized `events.tsv.gz` and `metrics.tsv.gz` are supported; simultaneous plain/compressed copies cause refusal rather than double counting. Missing metadata and inconsistent counts stop the report. Malformed saved records are excluded and reported with exit code `2`; `0` means the report was generated, not that coverage is complete. An external timeout normally returns `124`.
+
+Temporary files use `TMPDIR` (default `/tmp` on Linux); sorting uses a 32 MiB buffer, not a hard total memory or temporary-space limit. Application batches are scanned across retained history, and including HTTP data can make long reports expensive. Start with `1h` and inspect production cost before increasing the period. All four application entry points support `--help`.
+
+## Validation status
+
+Application scripts passed **68/68 functional checks** on synthetic data in CentOS Stream 9 under WSL, including real loopback HTTP requests, calculations, rotation, crash recovery, duplicate prevention, corrupted data and secret exclusion. The WSL environment has no MySQL client: its invocation and returned counters were checked with a test double, not a live Percona connection. Real database access, production log formats, status endpoints and production resource cost still require manual validation. No production configuration or scheduling was changed by these checks.
