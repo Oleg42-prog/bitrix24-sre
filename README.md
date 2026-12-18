@@ -1,6 +1,6 @@
 # bitrix24-sre
 
-Bash collectors and CLI reports for file-based Bitrix24 monitoring. Collection and reporting are separate; reports read saved history rather than querying applications. The current implementation supports manual HTTP and application collection. Scheduling, Heartbeat, automatic retention and infrastructure collection are not configured.
+Bash collectors and CLI reports for file-based Bitrix24 monitoring. Collection and reporting are separate; reports read saved history rather than querying applications. The current implementation supports manual HTTP, application and infrastructure snapshots, plus reporting on registered native sysstat history. Scheduling, Heartbeat, automatic retention and native sysstat collection setup are not configured by these scripts.
 
 ## HTTP collector: production smoke check
 
@@ -200,6 +200,128 @@ Normalized `events.tsv.gz` and `metrics.tsv.gz` are supported; simultaneous plai
 
 Temporary files use `TMPDIR` (default `/tmp` on Linux); sorting uses a 32 MiB buffer, not a hard total memory or temporary-space limit. Application batches are scanned across retained history, and including HTTP data can make long reports expensive. Start with `1h` and inspect production cost before increasing the period. All four application entry points support `--help`.
 
+## Infrastructure collectors
+
+Requires Linux, Bash, **GNU awk (`gawk`)**, `jq`, GNU coreutils and `flock`. Filesystem collection also uses `findmnt` with JSON output; inventory uses `getconf`, `uname`, `/proc/meminfo` and `lsblk` with JSON output. `systemd-detect-virt` is optional. Event collection requires `journalctl` and permission to read the system journal. A readable `/etc/machine-id` binds each collector to its server.
+
+Copy the **entire `src/infrastructure/` directory**, including `common.sh`, all `.awk` files and both `.jq` files, to `/opt/bitrix24-sre/src/infrastructure/`, preserving LF line endings. These tools do not depend on the application/service script directories. Use the same host-level `SOURCE_ID` across infrastructure commands on a server, for example `portal`; use `db-main` on the separate main database server. IDs follow the same character rules as application IDs. Each server writes its own local storage; no cross-server transfer or aggregation is configured.
+
+The paths below are deployment examples, not confirmation of installed packages, working sources or production readiness. Scripts and storage must remain outside the website directory. They do not install packages, change services, enable timers or configure retention.
+
+### Host inventory
+
+Run occasionally, initially and after relevant resource changes, not every collection interval:
+
+```bash
+sudo timeout --kill-after=5s 30s nice -n 10 bash \
+    /opt/bitrix24-sre/src/infrastructure/collect-host.sh \
+    portal \
+    /var/lib/bitrix24-sre
+```
+
+The snapshot includes online logical CPUs, total RAM/swap in KiB, kernel release, architecture, detected virtualization and block-device sizes/types/rotational flags. It does not collect serial numbers, hostnames or process lists. Virtualization detection may be `unknown`; reported CPUs and RAM do **not** establish hypervisor or container quotas.
+
+### Filesystem space and inodes
+
+Explicitly select exact local mountpoints; this example checks only `/`:
+
+```bash
+sudo timeout --kill-after=5s 30s nice -n 10 bash \
+    /opt/bitrix24-sre/src/infrastructure/collect-filesystems.sh \
+    portal \
+    /var/lib/bitrix24-sre \
+    /
+```
+
+Append other mountpoints only when they are actual separate mounts. A directory such as `/var/lib/mysql` is not accepted merely because it contains important data. The collector accepts 1-64 unique absolute mountpoints, checks mount metadata before/after `df`, and rejects a changed or ambiguous mount rather than saving its measurements.
+
+Allowed filesystem types are ext2/3/4, xfs, btrfs, f2fs, zfs, vfat, exfat and ntfs3. Network, autofs and virtual filesystems are rejected before `df`. Metadata reads use 5-second command timeouts; each `df` uses an 8-second timeout. The example's outer deadline is for a small selection, not a guaranteed budget for 64 mounts.
+
+Saved measurements include total/used/available bytes and total/used/free inodes. Available-space and free-inode percentages use the corresponding total as the denominator. Negative available space is preserved. Unsupported inode counts remain unavailable; zero total inodes do not become a fabricated 100% free value. Mountpoints and device names are URI-encoded in saved records and output, for example `/` becomes `%2F`.
+
+### OS events
+
+Choose an initial UTC history boundary and **repeat the same value on later runs**:
+
+```bash
+sudo timeout --kill-after=5s 30s nice -n 10 bash \
+    /opt/bitrix24-sre/src/infrastructure/collect-events.sh \
+    portal \
+    /var/lib/bitrix24-sre \
+    2026-12-18T00:00:00Z \
+    100
+```
+
+Replace the example date with the intended initial boundary. It is bound to the source ID; do not recalculate it as "now minus one hour" on every run. Subsequent runs continue from the saved journal cursor rather than restarting at the boundary.
+
+- Reads kernel messages **or PID 1** from the system journal, not every application log. Recognized categories include OOM, device/filesystem errors, kernel faults, boot messages and shutdown messages.
+- `MAX_ENTRIES` is optional: default 1000, maximum 10000. Each read has a 15-second command timeout and an 8 MiB input cap. Lower the entry limit if the response exceeds that cap; no data or position is committed for a failed read.
+- The summary shows entries read, events, ignored entries, rejected payloads and `batch_limit_reached`. Hitting the limit means another run may be needed, not proof that exactly one batch remains.
+- Normalized data contains timestamps, source ID, boot ID, category, priority and cursor. Original messages and process details are not retained in normalized records. Unrelated messages are counted as ignored; unsupported message payloads are counted separately.
+- The saved cursor must still be available. If it cannot be found, the collector records a possible gap and stops without advancing. It does not silently jump to a newer entry or rewind history. Preserve state and investigate; do not delete checkpoints to force continuation.
+- `boot_observed` is the first observed entry of a boot, **not its actual start time**. Counts represent messages/evidence, not unique incidents; several OOM messages can describe the same incident.
+
+An empty successful read does not create a new event batch or establish a persistent collector heartbeat. Journal permissions, retention and collection backlog still need production validation.
+
+### Native sysstat history
+
+Resource collection remains the responsibility of the approved native `sadc`/`sa1` mechanism. Check existing collection before changing anything; do not create a second collector. The target interval is 10 seconds, but enabling it and choosing retention are separate deployment steps.
+
+Once the actual native history directory exists, register it for reporting. `/var/log/sa` is an example:
+
+```bash
+sudo bash /opt/bitrix24-sre/src/infrastructure/register-sysstat.sh \
+    portal \
+    /var/log/sa \
+    /var/lib/bitrix24-sre
+```
+
+Registration saves a reference to that directory. It does **not** install sysstat, start `sadc`/`sa1`, change timers, collect new resource measurements or duplicate history in TSV. A registered empty directory can therefore still produce `N/A` resource groups. The report reads regular uncompressed `saDD` or `saYYYYMMDD` files directly; recognized `.gz`, `.xz` and `.bz2` archives are skipped and counted. Moving the monitoring storage alone does not move the referenced native history.
+
+The report needs a compatible `sadf` with the supported sysstat 12.x JSON schema. Binary/version incompatibility, malformed exports or files from different hostnames under one source cause refusal rather than a combined misleading result. Native sysstat files retain their own host/device metadata and require appropriate access restrictions.
+
+### Saved infrastructure data and exit codes
+
+Under the selected storage directory:
+
+- `data/infrastructure/host/SOURCE_ID/batch-*/`: host inventory in `records.tsv` with `snapshot.tsv` metadata.
+- `data/infrastructure/filesystems/SOURCE_ID/batch-*/`: filesystem measurements/descriptions or read failures in `records.tsv`, plus `snapshot.tsv`.
+- `data/infrastructure/events/SOURCE_ID/batch-*/`: categorized events in `records.tsv`, with `snapshot.tsv`, `stats.tsv` and a committed `checkpoint.tsv`.
+- `data/infrastructure/sysstat/SOURCE_ID/source.tsv`: the native history reference; native files stay in their registered directory.
+- `state/infrastructure/KIND/SOURCE_ID/`: source binding and lock; events also keep the working checkpoint and possible `gaps.tsv`.
+
+Snapshot metadata contains UTC time, source ID, kind, outcome, reason, result code, elapsed seconds and record count. Normalized records distinguish measurements (`M`), encoded descriptions (`I`), events (`E`) and read failures (`F`). Batches are published atomically; `.pending.*` directories are ignored by reports. Preserve metadata and state, including batches containing only ignored journal entries: they still establish cursor progress.
+
+Collector exit codes: `0` = completed; `2` = partial inventory/filesystem read or unsupported journal payloads were saved; `75` = lock held. Registration returns `0` when the history reference is saved or already matches. Other nonzero results require investigation. An external timeout normally returns `124` and may leave no new batch. No schedule, automatic compression/cleanup, retention limit or run-history/Heartbeat mechanism is configured.
+
+## Infrastructure report
+
+```bash
+sudo timeout --kill-after=5s 60s nice -n 10 bash \
+    /opt/bitrix24-sre/src/infrastructure/report-infrastructure.sh \
+    /var/lib/bitrix24-sre \
+    1h
+```
+
+Periods are `1h` (default), `24h`, `7d`, `30d`, or two exact UTC timestamps, with inclusive start and exclusive end. The report reads saved infrastructure batches and registered native sysstat history only. It does not run `df`, `journalctl`, `sadc` or live resource probes, and does not modify source files or stored data.
+
+It shows CPU percentages including per-core data, runnable/blocked tasks and load, memory/swap, disk IOPS/throughput/latency/queue/utilization, interface traffic/errors/drops, filesystem space/inodes, OS events, snapshot/read failures and input quality. Missing groups remain `N/A`. Inventory shows the latest saved value before the report end and can predate the start; its timestamp is displayed explicitly. Units are indicated by metric names: bytes, KiB, milliseconds, pages/s, packets/s and percentages where applicable.
+
+Calculation and interpretation limits:
+
+- Coverage stays `Unknown`. Snapshot gauges show last/min/max, not continuous coverage. Native CPU/rate means are weighted by interval duration; disk await/request-size means are weighted by estimated IO count (`IOPS × interval`), remaining `N/A` when no positive weight is available.
+- Only complete native rate intervals within the period are aggregated. Intervals crossing the start are excluded and counted. Overlapping intervals are excluded with a warning; exact duplicate measurements are skipped, while conflicting values at the same timestamp stop the report.
+- Native rates are already calculated by sysstat, not differentiated a second time across reboot boundaries. Sysstat restart markers and journal boot observations remain separate evidence, not a summed incident count.
+- Timeline buckets are 1 minute for periods up to an hour, 1 hour up to a day, and 1 day for longer periods. They show min/max for selected metrics and event counts, without interpolating missing observations. Rows with intervals longer than 30 seconds are counted so coarse input is visible.
+- Journal read/ignored/rejected/gap counts cover retained history; native file/skip counts cover files examined, not only the selected period. A last event does not establish collector freshness or prove availability during a server/disk failure.
+- I/O wait is not disk utilization, Load Average is not CPU percent, disk utilization is not a universal saturation threshold, and memory cache alone does not establish pressure.
+
+Normalized `records.tsv.gz` is supported when `gzip` is available; simultaneous plain/compressed copies cause refusal. Missing metadata, inconsistent counts, ambiguous input or failed native exports stop the report. Exit `0` means generated, not complete coverage; `2` means malformed or overlapping rows were excluded. An external timeout normally returns `124`.
+
+Native exports have a 60-second per-file command timeout and a 64 MiB JSON limit per file; choose a shorter period if necessary. These are not global report limits. Temporary files use `TMPDIR` (default `/tmp` on Linux); sorting uses a 32 MiB buffer, not a total memory or temporary-space limit. Start with `1h` and assess cost before longer reports; the example's outer 60-second deadline may need adjustment. All five infrastructure entry points support `--help`.
+
 ## Validation status
 
 Application scripts passed **68/68 functional checks** on synthetic data in CentOS Stream 9 under WSL, including real loopback HTTP requests, calculations, rotation, crash recovery, duplicate prevention, corrupted data and secret exclusion. The WSL environment has no MySQL client: its invocation and returned counters were checked with a test double, not a live Percona connection. Real database access, production log formats, status endpoints and production resource cost still require manual validation. No production configuration or scheduling was changed by these checks.
+
+Infrastructure scripts passed **65/65 functional checks** in CentOS Stream 9 under WSL, including real `df`, `lsblk`, host inventory and system-journal reads, plus synthetic checks for cursor recovery/loss, filesystem failures, calculations, duplicate/conflicting input, malformed data and read-only reporting. Sysstat is not installed in that WSL environment: its JSON schema and calculations were checked with reference fixtures and a `sadf` test double, **not real binary history**. Real `sadf` compatibility, native collection/retention settings, permissions and production cost still require validation. No packages, production settings or schedules were changed by these checks.
