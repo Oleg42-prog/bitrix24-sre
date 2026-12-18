@@ -1,6 +1,8 @@
 # bitrix24-sre
 
-Bash collectors and CLI reports for file-based Bitrix24 monitoring. Collection and reporting are separate; reports read saved history rather than querying applications. The current implementation supports manual HTTP, application and infrastructure snapshots, plus reporting on registered native sysstat history. Scheduling, Heartbeat, automatic retention and native sysstat collection setup are not configured by these scripts.
+Bash collectors and CLI reports for file-based Bitrix24 monitoring. Collection and reporting are separate; reports read saved history rather than querying applications. The current implementation supports manual HTTPS availability checks, HTTP log collection, application and infrastructure snapshots, plus reporting on registered native sysstat history. Scheduling, Heartbeat, automatic retention and native sysstat collection setup are not configured by these scripts.
+
+Service indicators: SLI-01 is calculated from availability probes; SLI-02/04 from HTTP data; SLI-03 uses the same HTTP data with an explicit time threshold. **SLI-05 is not implemented:** reliable expected background operations, completion results and agreed deadlines are still needed. Error counts or a list of completed jobs do not replace its denominator.
 
 ## HTTP collector: production smoke check
 
@@ -65,7 +67,23 @@ sudo timeout --kill-after=5s 60s nice -n 10 bash \
     2026-12-18T00:00:00Z
 ```
 
-The start is inclusive; the end is exclusive. Choose an interval containing collected data. The report prints request counts, RPS, HTTP status distribution, HTTP success rate, and nearest-rank p50/p95/p99 in seconds separately for successful and unsuccessful requests. Empty results are shown as `N/A` where appropriate.
+The start is inclusive; the end is exclusive. Choose an interval containing collected data. The report prints request counts, RPS, HTTP status distribution, HTTP success rate (SLI-02), successful-and-timely rate (SLI-03 when configured), and nearest-rank p50/p95/p99 (SLI-04) in seconds separately for successful and unsuccessful requests. Empty results are shown as `N/A` where appropriate.
+
+### SLI-03: successful and timely requests
+
+Pass `--threshold SECONDS` **before the storage argument**. Replace `THRESHOLD_SECONDS` with the agreed value; no production threshold has been selected:
+
+```bash
+sudo timeout --kill-after=5s 60s nice -n 10 bash \
+    /opt/bitrix24-sre/src/service/report-http.sh \
+    --threshold THRESHOLD_SECONDS \
+    /var/lib/bitrix24-sre \
+    1h
+```
+
+The threshold accepts decimal seconds from 0 through 86400, with a dot and at most six fractional digits. SLI-03 is `count(status 2xx/3xx AND duration <= threshold) / all stored requests × 100%`; the boundary is inclusive. Fast failed requests do not count as successful, and the denominator is the same as SLI-02, including unclassified statuses. With no requests, the result is `N/A`.
+
+Without `--threshold`, SLI-03 is explicitly `N/A`, not calculated using a guessed default. Existing invocations and SLI-02/04 calculations remain valid. No collector change or history migration is required: saved HTTP timestamps, statuses and durations already suffice. The embedded HTTP section of the application report does not supply a threshold; use the HTTP command directly for SLI-03.
 
 The report reads committed batches only, including normalized `.tsv.gz` files when `gzip` is available. It does not read the original Nginx log, contact the portal or database, or modify collected data. Keep batch metadata alongside request files.
 
@@ -74,6 +92,102 @@ The report reads committed batches only, including normalized `.tsv.gz` files wh
 Temporary files use `TMPDIR` (default `/tmp`). The sort buffer is 32 MiB, not a total memory limit; long periods may need substantial temporary disk space and more than the example's 60-second timeout. Start with `1h` on production.
 
 Exit codes: `0` = report generated, `2` = malformed stored rows were excluded and the report is incomplete, `124` = timeout. Investigate other nonzero results. For command syntax, run `bash /opt/bitrix24-sre/src/service/report-http.sh --help`.
+
+## Availability collector (SLI-01)
+
+Requires Linux, Bash, **GNU awk (`gawk`)**, `jq`, GNU coreutils, `grep`, `flock`, and `curl` with `%{stderr}` support (7.63 or later). Copy the **entire `src/service/` directory**, including `availability-common.sh`, the `.awk` helpers and `validate-availability-config.jq`, preserving LF line endings. Keep scripts, credentials and storage outside the website directory.
+
+One manual invocation runs two separate probes:
+
+- `public`: the selected unauthenticated HTTPS URL must return the configured HTTP status and either a literal body marker or an expected redirect-location prefix.
+- `profile`: a read-only incoming-webhook call to `/rest/USER_ID/WEBHOOK_SECRET/profile.json` must return HTTP 200, a JSON object without an API error and the expected `result.ID`.
+
+Both verify TLS certificates. Redirects, proxies and request retries are disabled. A failure of one probe does not suppress the other, unless its observation minute has already expired. Neither probe establishes full SSO login, CRM functionality or the external user's network path.
+
+### Private configuration
+
+Prepare an owner-readable file with no group/other access, normally `0600` or `0400`, using an approved secure editor. Do not put real secrets in README, Git, chat, command arguments or shell history. The example file path is `/etc/bitrix24-sre/availability.json`; the following content is a **template, not a ready production configuration**:
+
+```json
+{
+    "scenario_revision": "v1",
+    "max_start_delay_seconds": 30,
+    "profile_auth_state": "Unknown",
+    "webhook_logging_confirmed": false,
+    "public": {
+        "url": "https://portal.example.invalid/",
+        "expected_status": 200,
+        "match": "body_contains",
+        "value": "REPLACE_WITH_APPROVED_RESPONSE_MARKER",
+        "timeout_seconds": 5
+    },
+    "profile": {
+        "url": "https://portal.example.invalid/rest/USER_ID/WEBHOOK_SECRET/profile.json",
+        "expected_user_id": "USER_ID",
+        "timeout_seconds": 5
+    }
+}
+```
+
+Replace the URL, marker, numeric user ID and webhook secret locally. Choose the lateness, timeout and authentication policies explicitly; the template's values are examples, not approved service objectives. Creating the dedicated monitoring user/webhook and configuring server logs are separate deployment actions.
+
+- **Before any live profile call, verify webhook masking in all relevant request/error logs**, not just the dedicated performance log. Only then set `webhook_logging_confirmed` to `true`. The template deliberately uses `false`, which the collector rejects before sending requests; the script cannot verify or redact source-server logs.
+- `scenario_revision` is a nonsecret scenario label. `SOURCE_ID` follows the application ID character rules and is bound to the full configuration's SHA-256. Any file-content change, even formatting, requires a new source ID. Change the revision for a changed scenario; do not delete state to reuse an old ID.
+- `max_start_delay_seconds` is an integer from 0 to 59, measured from the planned minute start to **collector start**, not independently to the second probe's start. Each probe timeout is an integer from 1 to 25 seconds. The delay plus both timeouts must total no more than 60 seconds; processing overhead can still make a result late.
+- `profile_auth_state` must explicitly be `Unknown` or `Unavailable`. HTTP 401/403 and recognized authentication API errors use this policy. A mismatched user ID is `Unknown`; other API failures or invalid responses are `Unavailable` for the selected probe.
+- For an SSO redirect check, use `public.match = "location_prefix"`, the expected 3xx code and an HTTPS prefix including a slash after the host, such as `https://sso.example.invalid/login`. The redirect itself is checked, not followed. `body_contains` instead requires an expected 2xx code and a nonempty single-line literal marker; HTTP 200 alone is insufficient.
+- Optional `ca_file` selects a readable approved CA bundle using an absolute path. Otherwise curl uses its normal trust configuration. Certificate verification is never disabled. Unknown configuration keys are rejected; there is no `insecure` option.
+
+The configuration is capped at 16 KiB. Each response is capped at 64 KiB **including headers**. Oversized responses and local collector errors are `Unknown`; recognized transport failures, including timeouts and peer-certificate failures, are `Unavailable` from the probe's vantage point. The selected timeout is not the SLI-03 latency threshold.
+
+### Manual minute collection
+
+After the configuration and prerequisites have been approved, run one intended UTC-minute slot:
+
+```bash
+sudo timeout --kill-after=5s 65s nice -n 10 bash \
+    /opt/bitrix24-sre/src/service/collect-availability.sh \
+    portal-v1 \
+    /etc/bitrix24-sre/availability.json \
+    /var/lib/bitrix24-sre \
+    "$(date -u '+%Y-%m-%dT%H:%M:00Z')"
+```
+
+The final argument is the planned minute start, not an arbitrary timestamp; a future minute is refused without requests. This command creates **no schedule**. Running later than the configured start allowance records `Unknown` without sending probes. A probe finishing at or after the minute's end is also `Unknown`. Keep these rules when later configuring a scheduler rather than silently shifting delayed runs into a different minute.
+
+The summary shows source, probe, planned minute, state and short reason. The script passes URLs to curl through stdin, not process arguments, and disables shell xtrace. Normalized output contains no webhook URL, cookies, response body or user profile. Temporary request/configuration files are private and normally removed on exit; a forced kill can leave temporary files requiring separate review.
+
+Results are published together under `data/availability/SOURCE_ID/batch-PLANNED_EPOCH/`:
+
+- `public.tsv` and `profile.tsv`: planned start, actual probe start, finish, source ID, probe, state, reason, HTTP status, curl exit code and duration in seconds.
+- `policy.tsv`: schema version, source ID, scenario revision, configuration digest, start allowance, authentication policy, planned minute, collector start and batch finish. It contains no configuration URL or secret.
+- `state/availability/SOURCE_ID/`: source binding and lock.
+
+A repeated committed minute returns `already_saved` and sends **no new requests**, even if the original result was a failure. Do not remove its data/state to retry and replace an outage with success. Unfinished `.pending.*` batches are not report input. No retention, compression, cleanup, run history or Heartbeat is configured.
+
+Exit codes: `0` = both probes available **or** the minute was already saved (not a new health result); `2` = an `Unavailable`/`Unknown` result was saved; `75` = lock held. Other nonzero results require investigation. An external timeout normally returns `124` and may leave no committed minute.
+
+## Availability report
+
+```bash
+sudo timeout --kill-after=5s 60s nice -n 10 bash \
+    /opt/bitrix24-sre/src/service/report-availability.sh \
+    /var/lib/bitrix24-sre \
+    1h
+```
+
+Periods are `1h` (default), `24h`, `7d`, `30d`, or two exact UTC timestamps. Start is inclusive and end exclusive. The report reads saved probe results and policy metadata, not the private configuration, credentials or portal. Public/profile and different source IDs remain separate; no combined availability percentage is produced.
+
+Each eligible result approximates its planned minute; intersecting minutes are clipped to the selected period. Missed, late, malformed or conflicting results are `Unknown`; results completed after the report end are not used. If `A`, `U` and `X` are available, unavailable and unknown seconds, and `T = A + U + X`, the report shows:
+
+- Observed availability: `A / (A + U) × 100%`, or `N/A` with no observed time.
+- Observation coverage: `(A + U) / T × 100%`.
+- Whole-period availability bounds: `A / T × 100%` through `(A + X) / T × 100%`.
+- A UTC timeline joining consecutive equal states/reasons, plus saved/missing slot and data-quality counts.
+
+All selected seconds are included, including time before the first observation. A successful HTTP/availability report is not proof of continuous monitoring or a monthly SLO. Maintenance exclusions, monthly-window policy and the verdict under incomplete coverage remain undecided.
+
+Compressed `public.tsv.gz` and `profile.tsv.gz` can be read when `gzip` is available; simultaneous plain/compressed copies are refused. Missing metadata/results or incompatible policies under one source stop the report. Preserve the collector's plain committed results: its same-minute idempotency check expects those files. Malformed results become `Unknown` with exit code `2`; `0` means generated, not full coverage. An external timeout normally returns `124`. Both availability entry points support `--help`.
 
 ## Application collectors
 
@@ -321,6 +435,8 @@ Normalized `records.tsv.gz` is supported when `gzip` is available; simultaneous 
 Native exports have a 60-second per-file command timeout and a 64 MiB JSON limit per file; choose a shorter period if necessary. These are not global report limits. Temporary files use `TMPDIR` (default `/tmp` on Linux); sorting uses a 32 MiB buffer, not a total memory or temporary-space limit. Start with `1h` and assess cost before longer reports; the example's outer 60-second deadline may need adjustment. All five infrastructure entry points support `--help`.
 
 ## Validation status
+
+Service changes passed **77/77 checks** in CentOS Stream 9 under WSL: 45 availability/SLI-03 scenarios and all 32 previous HTTP-report scenarios. Checks included real local HTTPS with certificate verification, explicit authentication policy, minute boundaries/coverage, secret exclusion from output/process arguments, idempotency and read-only reporting. No production portal was queried. Actual URLs, success markers, webhook/user, logging protection, timing policy, SLI-03 threshold and production cost still require local approval/validation; no production configuration or schedule was changed.
 
 Application scripts passed **68/68 functional checks** on synthetic data in CentOS Stream 9 under WSL, including real loopback HTTP requests, calculations, rotation, crash recovery, duplicate prevention, corrupted data and secret exclusion. The WSL environment has no MySQL client: its invocation and returned counters were checked with a test double, not a live Percona connection. Real database access, production log formats, status endpoints and production resource cost still require manual validation. No production configuration or scheduling was changed by these checks.
 

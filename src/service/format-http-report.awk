@@ -16,6 +16,7 @@ FILENAME == ARGV[1] {
     malformed = $5 + 0
     first_timestamp = $6
     last_timestamp = $7
+    successful_and_fast = $8 + 0
 
     for (group = 1; group <= 3; group++) {
         for (item = 1; item <= 3; item++) {
@@ -72,6 +73,18 @@ END {
     } else {
         print "RPS: N/A"
         print "HTTP success (SLI-02): N/A"
+    }
+
+    if (threshold == "") {
+        print "Successful and timely (SLI-03): N/A (no threshold configured; use --threshold SECONDS)"
+    } else {
+        print "SLI-03 threshold: " threshold " seconds (inclusive)"
+        if (total > 0) {
+            printf "Successful and timely (SLI-03, 2xx/3xx and t <= threshold / all stored): %.4f%% (%.0f / %.0f)\n", \
+                successful_and_fast / total * 100, successful_and_fast, total
+        } else {
+            print "Successful and timely (SLI-03): N/A"
+        }
     }
 
     print "\nHTTP statuses:"

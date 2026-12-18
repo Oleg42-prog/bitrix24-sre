@@ -7,10 +7,12 @@ umask 077
 
 usage() {
     printf '%s\n' \
-        'Usage: bash report-http.sh STORAGE_PATH [1h|24h|7d|30d]' \
-        '       bash report-http.sh STORAGE_PATH START_UTC END_UTC' \
+        'Usage: bash report-http.sh [--threshold SECONDS] STORAGE_PATH [1h|24h|7d|30d]' \
+        '       bash report-http.sh [--threshold SECONDS] STORAGE_PATH START_UTC END_UTC' \
         'UTC timestamps: YYYY-MM-DDTHH:MM:SSZ; start inclusive, end exclusive.' \
         'The default period is the last hour. Only saved HTTP data is read.' \
+        'SLI-03 counts 2xx/3xx requests with duration <= the explicit threshold (0-86400 seconds).' \
+        'No threshold is assumed; without --threshold, SLI-03 is N/A. Other calculations are unchanged.' \
         'Temporary files use TMPDIR (default /tmp); sort buffer: 32 MiB.'
 }
 
@@ -32,6 +34,15 @@ validate_timestamp() {
 if (( $# == 1 )) && [[ "$1" == '--help' ]]; then
     usage
     exit 0
+fi
+
+threshold=''
+if [[ "${1:-}" == --threshold ]]; then
+    (( $# >= 3 )) || fail '--threshold requires SECONDS and STORAGE_PATH.'
+    threshold=$2
+    [[ "$threshold" =~ ^(0|[1-9][0-9]{0,5})(\.[0-9]{1,6})?$ ]] || fail 'Invalid threshold: use decimal seconds with at most six fractional digits.'
+    awk -v value="$threshold" 'BEGIN { exit !(value + 0 <= 86400) }' || fail 'Threshold must not exceed 86400 seconds.'
+    shift 2
 fi
 
 if (( $# < 1 || $# > 3 )); then
@@ -150,6 +161,7 @@ stream_requests() {
 stream_requests | nice -n 10 awk \
     -v start_utc="$start_utc" \
     -v end_utc="$end_utc" \
+    -v threshold="$threshold" \
     -v output_dir="$work_dir" \
     -f "$script_dir/summarize-http.awk" \
     | nice -n 10 sort \
@@ -166,6 +178,7 @@ sort -t $'\t' -k1,1n "$work_dir/statuses.tsv" > "$work_dir/statuses-sorted.tsv"
 nice -n 10 awk \
     -v start_utc="$start_utc" \
     -v end_utc="$end_utc" \
+    -v threshold="$threshold" \
     -v period_seconds="$period_seconds" \
     -v batch_count="$batch_count" \
     -v selected_files="$selected_files" \

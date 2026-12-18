@@ -55,6 +55,9 @@ function close_output(path) {
 
     if ($2 + 0 >= 200 && $2 + 0 < 400) {
         group = 1
+        if (threshold != "" && $3 + 0 <= threshold + 0) {
+            successful_and_fast++
+        }
     } else if ($2 + 0 >= 400 && $2 + 0 < 600) {
         group = 2
     } else {
@@ -66,10 +69,10 @@ function close_output(path) {
 }
 
 END {
-    printf "%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%s\t%s\n", \
+    printf "%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%s\t%s\t%.0f\n", \
         total, counts[1], counts[2], counts[3], malformed, \
         (first_timestamp == "" ? "-" : first_timestamp), \
-        (last_timestamp == "" ? "-" : last_timestamp) > (output_dir "/totals.tsv")
+        (last_timestamp == "" ? "-" : last_timestamp), successful_and_fast > (output_dir "/totals.tsv")
     close_output(output_dir "/totals.tsv")
 
     for (status in statuses) {
