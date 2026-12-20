@@ -226,7 +226,15 @@ function consume(line, at, length_bytes, time, level, code, fields) {
             || (kind == "bitrix_exception" && line !~ /^[0-9]{4}-/) \
             || (kind == "mysql_error" \
                 && (line ~ /^[[:space:]]*Mutex at 0x[[:xdigit:]]+, Mutex [[:alnum:]_]+ created [^[:space:]]+:[0-9]+, locked by [0-9]+([[:space:]]|$)/ \
-                    || line ~ /^InnoDB: ###### Starts InnoDB Monitor for [0-9]+ secs to print diagnostic info:[[:space:]]*$/))) {
+                    || line ~ /^InnoDB: ###### Starts InnoDB Monitor for [0-9]+ secs to print diagnostic info:[[:space:]]*$/ \
+                    || line ~ /^InnoDB: Pending preads [0-9]+, pwrites [0-9]+[[:space:]]*$/ \
+                    || line ~ /^InnoDB: ###### Diagnostic info printed to the standard error stream[[:space:]]*$/ \
+                    || line ~ /^={3,}[[:space:]]*$/ \
+                    || line ~ /^Per second averages calculated from the last [0-9]+ seconds[[:space:]]*$/ \
+                    || line ~ /^(BACKGROUND THREAD|SEMAPHORES)[[:space:]]*$/ \
+                    || line ~ /^srv_master_thread loops: [0-9]+ srv_active, [0-9]+ srv_shutdown, [0-9]+ srv_idle[[:space:]]*$/ \
+                    || line ~ /^srv_master_thread log flush and writes: [0-9]+[[:space:]]*$/ \
+                    || line ~ /^OS WAIT ARRAY INFO: reservation count [0-9]+[[:space:]]*$/))) {
             ignored++
         } else {
             reject("unparsed_or_undated_line", at)
