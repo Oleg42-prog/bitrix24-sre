@@ -223,7 +223,9 @@ function consume(line, at, length_bytes, time, level, code, fields) {
 
     if (time == "") {
         if (line ~ /^[[:space:]]*$/ || line ~ /^[[:space:]]*(#[0-9]+|Stack trace:|PHP Stack trace:|thrown in |--+)/ \
-            || (kind == "bitrix_exception" && line !~ /^[0-9]{4}-/)) {
+            || (kind == "bitrix_exception" && line !~ /^[0-9]{4}-/) \
+            || (kind == "mysql_error" \
+                && line ~ /^[[:space:]]*Mutex at 0x[[:xdigit:]]+, Mutex [[:alnum:]_]+ created [^[:space:]]+:[0-9]+, locked by [0-9]+([[:space:]]|$)/)) {
             ignored++
         } else {
             reject("unparsed_or_undated_line", at)
