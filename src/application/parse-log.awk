@@ -51,6 +51,11 @@ function timestamp(value, fields, epoch, offset, result) {
     return result ~ /^[0-9]{4}-/ ? result : ""
 }
 
+function opcache_header(line, fields) {
+    return kind == "apache_error" \
+        && match(line, /^[A-Za-z]{3} ([A-Za-z]{3}) +([0-9]{1,2}) ([0-9]{2}):([0-9]{2}):([0-9]{2}) ([0-9]{4}) \([0-9]+\): (Fatal Error|Error|Warning|Message|Debug)([[:space:]]|$)/, fields)
+}
+
 function header_time(line, fields, value, zone, epoch) {
     if (match(line, /^([0-9]{4}[-\/][0-9]{2}[-\/][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})?)([[:space:]]|$)/, fields)) {
         return timestamp(fields[1])
@@ -58,6 +63,12 @@ function header_time(line, fields, value, zone, epoch) {
 
     if (match(line, /^\[[A-Za-z]{3} ([A-Za-z]{3}) +([0-9]{1,2}) ([0-9]{2}):([0-9]{2}):([0-9]{2})([.][0-9]+)? ([0-9]{4})\]/, fields)) {
         epoch = calendar_time(fields[7] + 0, months[fields[1]] + 0, fields[2] + 0, \
+            fields[3] + 0, fields[4] + 0, fields[5] + 0, 0)
+        return epoch == "" ? "" : strftime("%Y-%m-%dT%H:%M:%SZ", epoch, 1)
+    }
+
+    if (opcache_header(line, fields)) {
+        epoch = calendar_time(fields[6] + 0, months[fields[1]] + 0, fields[2] + 0, \
             fields[3] + 0, fields[4] + 0, fields[5] + 0, 0)
         return epoch == "" ? "" : strftime("%Y-%m-%dT%H:%M:%SZ", epoch, 1)
     }
@@ -81,6 +92,14 @@ function header_time(line, fields, value, zone, epoch) {
 }
 
 function safe_level(line, fields, value) {
+    if (opcache_header(line, fields)) {
+        value = fields[7]
+        if (value == "Fatal Error") return "error"
+        if (value == "Warning") return "warn"
+        if (value == "Message") return "info"
+        return tolower(value)
+    }
+
     if (match(line, /\[([a-z_]+:)?(emerg|alert|crit|error|warn|warning|notice|info|debug|System|ERROR|Warning|Note)\]/, fields)) {
         value = tolower(fields[2])
 
