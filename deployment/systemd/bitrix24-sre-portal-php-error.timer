@@ -1,0 +1,12 @@
+[Unit]
+Description=Bitrix24 portal PHP error log schedule
+
+[Timer]
+OnCalendar=*-*-* *:*:25 UTC
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=bitrix24-sre@portal-php-error.service
+
+[Install]
+WantedBy=timers.target

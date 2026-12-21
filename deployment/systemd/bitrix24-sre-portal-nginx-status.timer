@@ -1,0 +1,12 @@
+[Unit]
+Description=Bitrix24 portal Nginx status schedule
+
+[Timer]
+OnCalendar=*-*-* *:*:05 UTC
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=bitrix24-sre@portal-nginx-status.service
+
+[Install]
+WantedBy=timers.target

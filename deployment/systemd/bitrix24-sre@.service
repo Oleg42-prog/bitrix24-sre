@@ -1,0 +1,23 @@
+[Unit]
+Description=Bitrix24 monitoring job %i
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+Environment=LC_ALL=C TZ=UTC
+EnvironmentFile=-/etc/bitrix24-sre/operations.conf
+ExecStart=/usr/bin/bash /opt/bitrix24-sre/src/operations/run-scheduled.sh --timer %i /var/lib/bitrix24-sre
+TimeoutStartSec=150s
+TimeoutStopSec=10s
+KillMode=control-group
+SuccessExitStatus=2 75
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/bitrix24-sre
+StandardOutput=journal
+StandardError=journal

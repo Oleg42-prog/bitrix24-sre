@@ -1,0 +1,12 @@
+[Unit]
+Description=Bitrix24 portal availability schedule
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=bitrix24-sre@portal-availability.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Bitrix24 portal exception log schedule
+
+[Timer]
+OnCalendar=*-*-* *:*:30 UTC
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=bitrix24-sre@portal-bitrix-exceptions.service
+
+[Install]
+WantedBy=timers.target

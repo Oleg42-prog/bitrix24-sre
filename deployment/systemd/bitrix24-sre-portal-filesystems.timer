@@ -1,0 +1,12 @@
+[Unit]
+Description=Bitrix24 portal filesystem schedule
+
+[Timer]
+OnCalendar=*-*-* *:00/5:40 UTC
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=bitrix24-sre@portal-filesystems.service
+
+[Install]
+WantedBy=timers.target
