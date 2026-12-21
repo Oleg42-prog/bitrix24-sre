@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Битрикс24 — отчет мониторинга</title>
+<style>
+:root{color-scheme:light;--ink:#172539;--muted:#637187;--line:#dfe6ef;--blue:#2563eb;--cyan:#0891b2;--red:#dc4b5d;--amber:#ba790d;--green:#16856a;--purple:#8755c9;--bg:#f3f6fa}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}button,select{font:inherit}header{background:#122238;color:#f3f7ff;padding:36px max(24px,calc((100vw - 1320px)/2)) 30px}.eyebrow{color:#9fb6d7;font-size:11px;font-weight:700;letter-spacing:.17em;text-transform:uppercase}h1{font-size:32px;line-height:1.2;margin:14px 0 12px;font-weight:650;letter-spacing:-.03em}.header-row{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}.period{font-size:15px;color:#cdd9ea}.generated{color:#9fb6d7;font-size:12px;margin-top:8px}.timezone{display:flex;gap:10px;align-items:center;font-size:12px;color:#cdd9ea}.timezone select{background:#21364f;border:1px solid #415570;color:white;padding:7px 12px;border-radius:8px}main{max-width:1368px;padding:0 24px 40px;margin:auto}nav{display:flex;gap:8px;padding:18px 0;flex-wrap:wrap}nav a{color:#3b506c;text-decoration:none;background:white;border:1px solid var(--line);border-radius:20px;padding:6px 13px;font-size:12px}nav a:hover{border-color:#8aa9de;color:var(--blue)}section{margin:16px 0 30px}h2{font-size:21px;letter-spacing:-.02em;margin:0 0 5px}h3{font-size:15px;margin:0;font-weight:650}.section-note{color:var(--muted);margin:0 0 16px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}.card{background:white;border:1px solid var(--line);border-radius:12px;padding:17px 19px;min-width:0}.card-label{font-size:12px;color:var(--muted)}.card-value{font-variant-numeric:tabular-nums;font-size:27px;line-height:1.3;font-weight:650;letter-spacing:-.04em;margin:5px 0;color:var(--ink)}.card-note{font-size:11px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:19px;min-width:0;overflow:hidden}.panel.full{grid-column:1/-1}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}.panel-note{color:var(--muted);font-size:11px;margin:4px 0 10px}.chart{display:block;width:100%;height:auto;overflow:visible}.chart text{fill:#738198;font:11px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:11px;color:#53637b;margin-top:3px}.legend-item{display:inline-flex;gap:6px;align-items:center}.swatch{display:inline-block;width:9px;height:9px;border-radius:3px;flex-shrink:0}.empty{padding:35px 16px;text-align:center;color:var(--muted);font-size:13px}.table-wrap{overflow-x:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}th{text-align:left;color:var(--muted);font-size:11px;font-weight:550;white-space:nowrap;border-bottom:1px solid var(--line);padding:10px 12px}td{padding:10px 12px;border-bottom:1px solid #edf1f6;vertical-align:top}tr:last-child td{border-bottom:none}td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}.number{text-align:right;white-space:nowrap}.badge{display:inline-block;border-radius:5px;background:#edf2f8;color:#53637b;font-size:11px;padding:2px 7px}.good{color:#106c56;background:#e8f5ef}.bad{color:#a32f40;background:#fcecef}.warn{color:#8c610e;background:#fff4dc}.source{font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin-top:4px}.selector{max-width:100%;padding:6px 10px;background:#f8fafd;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:12px}.hint{background:#eaf1fc;border:1px solid #d8e5fa;border-radius:9px;color:#405675;padding:11px 14px;font-size:12px;margin:14px 0}.muted{color:var(--muted)}details{background:white;border:1px solid var(--line);border-radius:12px;margin:16px 0;padding:17px 19px}summary{cursor:pointer;font-size:14px;font-weight:600}details .panel{border:none;padding:16px 0 0}footer{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.tooltip{position:fixed;z-index:20;background:#14243a;color:#eef4ff;border:1px solid #34465f;border-radius:9px;padding:10px 13px;font-size:11px;box-shadow:0 6px 24px #0d1a302e;pointer-events:none;max-width:310px}.tooltip-title{color:#a9bedb;margin-bottom:6px}.tooltip-row{display:flex;gap:18px;justify-content:space-between;margin:3px 0}.tooltip-row strong{font-weight:600;font-variant-numeric:tabular-nums}noscript{display:block;padding:20px;background:#fff4dc}.availability-timeline{display:block;width:100%;height:30px;margin:14px 0}.separator{height:1px;background:var(--line);margin:24px 0}.subtitle{font-size:13px;color:var(--muted);margin-top:20px}.metric-help{cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:27px}header{padding:26px 20px}main{padding:0 16px 30px}.panel{padding:15px}.card{padding:14px}.card-value{font-size:24px}}
+@media(max-width:440px){.cards{grid-template-columns:1fr}.period{font-size:13px}.panel-heading{align-items:flex-start}.timezone{width:100%}}
+@media print{body{background:white}header{background:white;color:#172539;padding:12px 0}.eyebrow,.period,.generated{color:#53637b}main{padding:0;max-width:none}nav,.timezone{display:none}.panel,.card,details{break-inside:avoid;box-shadow:none}.grid{grid-template-columns:1fr}.tooltip{display:none!important}h2{break-after:avoid}section{margin-bottom:20px}a{color:inherit;text-decoration:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="eyebrow">Битрикс24 · Мониторинг</div>
+<div class="header-row"><div><h1 id="report-title">Отчет по сохраненным данным</h1><div class="period" id="period"></div></div><label class="timezone">Время в отчете <select id="timezone"><option value="Europe/Moscow">Москва · UTC+3</option><option value="UTC">UTC</option></select></label></div>
+<div class="generated" id="generated"></div>
+</header>
+<main>
+<noscript>Для отображения встроенных графиков включите JavaScript. Отчет работает без интернета и не отправляет данные.</noscript>
+<nav id="navigation" aria-label="Разделы отчета"></nav>
+<div id="content"></div>
+<footer><span>Автономный отчет · Данные не отправляются в сеть</span><span>Пропуски не считаются успешной работой. Автоматический диагноз не формируется.</span></footer>
+</main>
+<div id="tooltip" class="tooltip" hidden></div>
+<script id="report-data" type="application/json">
+__REPORT_DATA__
+</script>
+<script>
+"use strict";
+const report = JSON.parse(document.getElementById("report-data").textContent);
+const colors = ["#2563eb", "#0891b2", "#dc4b5d", "#8755c9", "#ba790d", "#16856a"];
+const content = document.getElementById("content");
+const navigation = document.getElementById("navigation");
+const tooltip = document.getElementById("tooltip");
+const zoneControl = document.getElementById("timezone");
+const finite = value => typeof value === "number" && Number.isFinite(value);
+const numberFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 3});
+const preciseFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 4});
+const integerFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 0});
+const pct = value => finite(value) ? numberFormat.format(value) + " %" : "нет данных";
+const fmt = (value, unit = "") => finite(value) ? numberFormat.format(value) + (unit ? " " + unit : "") : "нет данных";
+const integer = value => finite(value) ? integerFormat.format(value) : "нет данных";
+const decoded = value => { try { return decodeURIComponent(value); } catch { return value; } };
+const duration = seconds => {
+    if (!finite(seconds)) return "нет данных";
+    if (seconds < 60) return integer(seconds) + " с";
+    if (seconds < 3600) return fmt(seconds / 60, "мин");
+    return fmt(seconds / 3600, "ч");
+};
+const bytes = value => {
+    if (!finite(value)) return "нет данных";
+    if (Math.abs(value) >= 1073741824) return fmt(value / 1073741824, "GiB");
+    if (Math.abs(value) >= 1048576) return fmt(value / 1048576, "MiB");
+    if (Math.abs(value) >= 1024) return fmt(value / 1024, "KiB");
+    return integer(value) + " Б";
+};
+const metric = (group, name) => group?.metrics?.[name];
+const native = area => report.infrastructure.filter(group => group.area === area);
+const firstNative = area => native(area)[0];
+const total = values => values.reduce((sum, value) => sum + (finite(value) ? value : 0), 0);
+const translate = {
+    nginx_error: "Nginx", apache_error: "Apache", php_error: "PHP", bitrix_exception: "Исключения Битрикс24", mysql_error: "MySQL", mysql_slow: "Slow log",
+    emerg: "Авария", alert: "Тревога", crit: "Критическая", error: "Ошибка", warn: "Предупреждение", notice: "Уведомление", info: "Информация", debug: "Отладка", unknown: "Не определен",
+    uncaught_exception: "Необработанное исключение", php_fatal: "Fatal PHP", php_parse: "Синтаксис PHP", php_warning: "Предупреждение PHP", php_deprecated: "Устаревший PHP-код", php_notice: "Уведомление PHP",
+    worker_limit: "Лимит обработчиков", connection_limit: "Лимит соединений", timeout: "Тайм-аут", connection_refused: "Отказ соединения", connection_closed: "Закрытие соединения", permission_denied: "Отказ в доступе", deadlock: "Взаимная блокировка", crash: "Аварийное завершение", startup: "Запуск", shutdown: "Остановка", tls: "TLS", other: "Прочее", slow_query: "Медленный запрос",
+    oom: "OOM", filesystem_error: "Ошибка файловой системы", device_error: "Ошибка устройства", kernel_fault: "Ошибка ядра", boot_observed: "Первое наблюдение загрузки ОС", boot_message: "Сообщение загрузки ОС",
+    ok: "Успех", warning: "Предупреждение", locked: "Блокировка", failed: "Ошибка", interrupted: "Прервано", incomplete: "Не завершено",
+    Available: "Доступно", Unavailable: "Недоступно", Unknown: "Нет достоверного результата",
+    transport_error: "Ошибка соединения / тайм-аут", http_mismatch: "Неожиданный HTTP-код", body_mismatch: "Неожиданное содержимое", redirect_mismatch: "Неожиданный редирект", invalid_response: "Некорректный ответ", api_error: "Ошибка REST", auth_error: "Ошибка авторизации", user_mismatch: "Неожиданный пользователь", late_run: "Поздний запуск", late_finish: "Проверка не завершилась в свою минуту", collector_error: "Ошибка сборщика", response_too_large: "Превышен размер ответа", clock_error: "Несогласованное время", missing_run: "Нет записи проверки", malformed_record: "Поврежденная запись", result_after_period: "Результат получен после выбранного периода", conflicting_results: "Противоречащие результаты",
+    msmtp: "Почтовая программа", syntax_warning: "Предупреждения обработки документов", syntax_error: "Ошибки обработки документов", catdoc: "catdoc", libpng_warning: "libpng"
+};
+const label = value => translate[value] || value;
+function time(at, short = false) {
+    if (at === null || at === undefined || at === "") return "нет данных";
+    const timestamp = typeof at === "string" ? Date.parse(at) : at * 1000;
+    if (!Number.isFinite(timestamp)) return "нет данных";
+    const options = short ? {hour: "2-digit", minute: "2-digit", hourCycle: "h23"} : {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"};
+    return new Intl.DateTimeFormat("ru-RU", {...options, timeZone: zoneControl.value}).format(timestamp);
+}
+function element(tag, className = "", text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+function svgElement(tag, attributes = {}, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+function section(id, title, note) {
+    const root = element("section");
+    root.id = id;
+    root.append(element("h2", "", title));
+    if (note) root.append(element("p", "section-note", note));
+    content.append(root);
+    const link = element("a", "", title);
+    link.href = "#" + id;
+    navigation.append(link);
+    return root;
+}
+function panel(parent, title, note, full = false) {
+    const root = element("div", "panel" + (full ? " full" : ""));
+    const heading = element("div", "panel-heading");
+    heading.append(element("h3", "", title));
+    root.append(heading);
+    if (note) root.append(element("div", "panel-note", note));
+    parent.append(root);
+    return root;
+}
+function cards(parent, items) {
+    const root = element("div", "cards");
+    for (const item of items) {
+        const card = element("div", "card");
+        const title = element("div", "card-label", item.title);
+        if (item.help) { title.title = item.help; title.classList.add("metric-help"); }
+        card.append(title, element("div", "card-value", item.value), element("div", "card-note", item.note || ""));
+        root.append(card);
+    }
+    parent.append(root);
+}
+function table(parent, headers, rows) {
+    const wrapper = element("div", "table-wrap");
+    const root = element("table");
+    const head = element("thead");
+    const header = element("tr");
+    headers.forEach((text, index) => header.append(element("th", index ? "number" : "", text)));
+    head.append(header);
+    const body = element("tbody");
+    for (const values of rows) {
+        const row = element("tr");
+        values.forEach((value, index) => {
+            const cell = element("td", index ? "number" : "");
+            if (value instanceof Node) cell.append(value); else cell.textContent = value;
+            row.append(cell);
+        });
+        body.append(row);
+    }
+    root.append(head, body);
+    wrapper.append(root);
+    parent.append(wrapper);
+}
+function badge(text, style = "") { return element("span", "badge " + style, text); }
+function series(group, name, title, factor = 1, color) {
+    return {title, values: (metric(group, name)?.series || []).map(value => finite(value) ? value * factor : null), color};
+}
+function chart(parent, title, unit, input, note = "") {
+    const root = panel(parent, title, note);
+    const data = input.map((line, index) => ({...line, color: line.color || colors[index % colors.length]}));
+    const values = data.flatMap(line => line.values.filter(finite));
+    if (!values.length) { root.append(element("div", "empty", "Нет измерений за выбранный период")); return root; }
+    const width = Math.max(320, root.clientWidth - 38), height = 250, left = 62, right = 14, top = 25, bottom = 42;
+    const plotWidth = width - left - right, plotHeight = height - top - bottom;
+    let minimum = 0, maximum = 0;
+    for (const value of values) { minimum = Math.min(minimum, value); maximum = Math.max(maximum, value); }
+    maximum = maximum > 0 ? maximum * 1.08 : 1;
+    if (minimum < 0) minimum *= 1.08;
+    const x = at => left + (at - report.start_epoch) / (report.end_epoch - report.start_epoch) * plotWidth;
+    const y = value => top + (maximum - value) / (maximum - minimum) * plotHeight;
+    const svg = svgElement("svg", {viewBox: `0 0 ${width} ${height}`, class: "chart", role: "img", "aria-label": title + ", " + unit});
+    svg.append(svgElement("text", {x: left, y: 13}, unit));
+    for (let index = 0; index <= 4; index++) {
+        const value = minimum + (maximum - minimum) * index / 4;
+        const atY = y(value);
+        svg.append(svgElement("line", {x1: left, x2: width - right, y1: atY, y2: atY, stroke: "#e9eef5"}));
+        svg.append(svgElement("text", {x: left - 10, y: atY + 4, "text-anchor": "end"}, numberFormat.format(value)));
+        const at = report.start_epoch + (report.end_epoch - report.start_epoch) * index / 4;
+        const atX = x(at);
+        let tick = time(at, true);
+        if (report.end_epoch - report.start_epoch > 86400) tick = time(at).slice(0, 5) + " " + tick;
+        svg.append(svgElement("text", {x: atX, y: height - 15, "text-anchor": index === 0 ? "start" : index === 4 ? "end" : "middle"}, tick));
+    }
+    for (const line of data) {
+        const parts = [];
+        let connected = false;
+        line.values.forEach((value, index) => {
+            if (!finite(value)) { connected = false; return; }
+            const from = report.start_epoch + index * report.step;
+            const to = Math.min(report.end_epoch, from + report.step);
+            const atX = x((from + to) / 2), atY = y(value);
+            parts.push((connected ? "L" : "M") + atX.toFixed(2) + "," + atY.toFixed(2));
+            if (!finite(line.values[index - 1]) && !finite(line.values[index + 1])) svg.append(svgElement("circle", {cx: atX, cy: atY, r: 2.5, fill: line.color}));
+            connected = true;
+        });
+        svg.append(svgElement("path", {d: parts.join(" "), fill: "none", stroke: line.color, "stroke-width": 2.2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+    }
+    const cursor = svgElement("line", {x1: left, x2: left, y1: top, y2: height - bottom, stroke: "#93a5bd", "stroke-dasharray": "4 4", visibility: "hidden"});
+    svg.append(cursor);
+    svg.addEventListener("pointermove", event => {
+        const rectangle = svg.getBoundingClientRect();
+        const plotX = (event.clientX - rectangle.left) / rectangle.width * width;
+        if (plotX < left || plotX > width - right) { tooltip.hidden = true; cursor.setAttribute("visibility", "hidden"); return; }
+        const at = report.start_epoch + (plotX - left) / plotWidth * (report.end_epoch - report.start_epoch);
+        const index = Math.min(report.buckets - 1, Math.max(0, Math.floor((at - report.start_epoch) / report.step)));
+        const from = report.start_epoch + index * report.step;
+        const to = Math.min(report.end_epoch, from + report.step);
+        tooltip.replaceChildren(element("div", "tooltip-title", time(from) + " — " + time(to, true)));
+        for (const line of data) {
+            const row = element("div", "tooltip-row");
+            const name = element("span", "", line.title);
+            name.style.color = line.color;
+            const value = line.values[index];
+            row.append(name, element("strong", "", finite(value) ? preciseFormat.format(value) + " " + unit : "нет данных"));
+            tooltip.append(row);
+        }
+        tooltip.hidden = false;
+        tooltip.style.left = Math.max(8, Math.min(event.clientX + 15, window.innerWidth - tooltip.offsetWidth - 10)) + "px";
+        tooltip.style.top = Math.max(8, Math.min(event.clientY + 15, window.innerHeight - tooltip.offsetHeight - 10)) + "px";
+        cursor.setAttribute("x1", x((from + to) / 2));
+        cursor.setAttribute("x2", x((from + to) / 2));
+        cursor.setAttribute("visibility", "visible");
+    });
+    svg.addEventListener("pointerleave", () => { tooltip.hidden = true; cursor.setAttribute("visibility", "hidden"); });
+    root.append(svg);
+    const legend = element("div", "legend");
+    for (const line of data) {
+        const entry = element("span", "legend-item");
+        const swatch = element("span", "swatch");
+        swatch.style.backgroundColor = line.color;
+        entry.append(swatch, document.createTextNode(line.title));
+        legend.append(entry);
+    }
+    root.append(legend);
+    return root;
+}
+function cpuSeries() {
+    const cpu = firstNative("cpu");
+    const idle = metric(cpu, "idle_pct")?.series || [];
+    const wait = metric(cpu, "iowait_pct")?.series || [];
+    const steal = metric(cpu, "steal_pct")?.series || [];
+    return idle.map((value, index) => finite(value) && finite(wait[index]) && finite(steal[index]) ? Math.max(0, Math.min(100, 100 - value - wait[index] - steal[index])) : null);
+}
+function overview() {
+    const root = section("overview", "Сводка", "Показатели выбранного периода. Пики на графиках могут быть сглажены агрегацией.");
+    const cpu = firstNative("cpu"), memory = firstNative("memory");
+    const idle = metric(cpu, "idle_pct"), wait = metric(cpu, "iowait_pct"), steal = metric(cpu, "steal_pct");
+    const meanCpu = [idle?.mean, wait?.mean, steal?.mean].every(finite) ? Math.max(0, Math.min(100, 100 - idle.mean - wait.mean - steal.mean)) : null;
+    const available = metric(memory, "available_kib");
+    const items = [];
+    if (report.role === "portal") {
+        items.push({title: "HTTP-запросы", value: integer(report.http.count), note: "Сохранено за выбранный период"});
+        items.push({title: "Средний RPS", value: fmt(report.http.count > 0 ? report.http.count / (report.end_epoch - report.start_epoch) : null, "/с"), note: "Сохраненные запросы / весь период"});
+        items.push({title: "Успешные HTTP", value: pct(report.http.success_pct), note: "2xx / 3xx от всех сохраненных"});
+        items.push({title: "p95 HTTP", value: fmt(report.http.latency.success.p95, "с"), note: "Только ответы 2xx / 3xx", help: "95% сохраненных запросов этой группы завершились не дольше этого времени."});
+    } else {
+        const mysql = report.applications.find(group => group.kind === "mysql");
+        const running = metric(mysql, "threads_running");
+        items.push({title: "Активные потоки БД", value: integer(running?.max), note: "Максимум по минутным снимкам"});
+        items.push({title: "Запросы к БД", value: fmt(metric(mysql, "questions_per_s")?.mean, "/с"), note: "Questions, среднее по наблюдениям"});
+    }
+    items.push({title: "CPU, выполнение", value: pct(meanCpu), note: "Среднее без idle, iowait и steal"});
+    items.push({title: "Минимум доступной RAM", value: fmt(finite(available?.min) ? available.min / 1048576 : null, "GiB"), note: "MemAvailable, не просто свободная память"});
+    cards(root, items);
+    const observed = metric(cpu, "idle_pct")?.observed_s;
+    root.append(element("div", "hint", "История CPU покрывает " + (finite(observed) ? pct(Math.min(100, observed / (report.end_epoch - report.start_epoch) * 100)) : "неизвестную долю") + " периода. Полнота HTTP и журналов отдельно не доказана."));
+}
+function httpSection() {
+    if (report.role !== "portal") return;
+    const root = section("http", "Запросы и задержки", "HTTP — по времени request_time в Nginx, не по полной загрузке страницы в браузере.");
+    const grid = element("div", "grid");
+    root.append(grid);
+    const source = report.http.series;
+    chart(grid, "Трафик", "запр./с", [{title: "Все запросы", values: source.rps}], "Нет сохраненных запросов в интервале — разрыв, а не доказанный нулевой трафик.");
+    chart(grid, "Длительность успешных запросов", "с", [
+        {title: "p50", values: source.success_p50}, {title: "p95", values: source.success_p95}, {title: "p99", values: source.success_p99}
+    ], "Перцентили рассчитаны отдельно по исходным запросам каждого интервала.");
+    chart(grid, "HTTP-коды", "запр./с", [
+        {title: "2xx", values: source["2xx"], color: colors[0]}, {title: "3xx", values: source["3xx"], color: colors[1]},
+        {title: "4xx", values: source["4xx"], color: colors[4]}, {title: "5xx", values: source["5xx"], color: colors[2]},
+        {title: "Другие", values: source.other, color: colors[3]}
+    ]);
+    const latency = panel(grid, "Длительности за весь период", "Перцентили по всем запросам периода, не средние от интервальных перцентилей.");
+    table(latency, ["Ответы", "Запросов", "p50, с", "p95, с", "p99, с"], [
+        ["Успешные · 2xx / 3xx", integer(report.http.latency.success.count), ...[50, 95, 99].map(q => fmt(report.http.latency.success["p" + q]))],
+        ["Неуспешные · 4xx / 5xx", integer(report.http.latency.failure.count), ...[50, 95, 99].map(q => fmt(report.http.latency.failure["p" + q]))]
+    ]);
+    latency.append(element("p", "panel-note", "Первая запись: " + time(report.http.first) + ". Последняя: " + time(report.http.last) + "."));
+    const codes = panel(grid, "Распределение HTTP-кодов", "Проценты относятся к сохраненным запросам.", true);
+    table(codes, ["Код", "Запросов", "Доля"], report.http.statuses.map(([code, count]) => [code, integer(count), pct(count / report.http.count * 100)]));
+}
+function availabilitySection() {
+    if (report.role !== "portal") return;
+    const root = section("availability", "Доступность", "Публичная страница и REST profile проверяются раздельно. Полный вход через SSO и работу CRM эти пробы не проверяют.");
+    if (!report.availability.length) { root.append(element("div", "empty", "Нет сохраненных проверок доступности")); return; }
+    const states = {Available: "#16856a", Unavailable: "#dc4b5d", Unknown: "#c8d2df"};
+    for (const probe of report.availability) {
+        const box = panel(root, probe.probe === "public" ? "Публичная страница" : "REST profile");
+        box.append(element("div", "source", probe.source));
+        const observed = probe.available_s + probe.unavailable_s;
+        const all = observed + probe.unknown_s;
+        cards(box, [
+            {title: "Доступность по наблюдениям", value: observed > 0 ? pct(probe.available_s / observed * 100) : "нет данных", note: "Без неизвестных интервалов"},
+            {title: "Покрытие наблюдениями", value: pct(observed / all * 100), note: "Доля периода с определенным результатом"},
+            {title: "Недоступно", value: duration(probe.unavailable_s)},
+            {title: "Неизвестно", value: duration(probe.unknown_s)}
+        ]);
+        const svg = svgElement("svg", {viewBox: "0 0 1000 24", class: "availability-timeline", role: "img", "aria-label": "Временная шкала доступности"});
+        for (const [from, to, state, reason] of probe.timeline) {
+            const rect = svgElement("rect", {x: (from - report.start_epoch) / all * 1000, y: 0, width: (to - from) / all * 1000, height: 24, fill: states[state]});
+            rect.append(svgElement("title", {}, time(from) + " — " + time(to) + ": " + label(state) + "; " + label(reason)));
+            svg.append(rect);
+        }
+        box.append(svg);
+        const legend = element("div", "legend");
+        for (const [state, color] of Object.entries(states)) {
+            const entry = element("span", "legend-item");
+            const swatch = element("span", "swatch");
+            swatch.style.backgroundColor = color;
+            entry.append(swatch, document.createTextNode(label(state)));
+            legend.append(entry);
+        }
+        box.append(legend);
+        const episodes = probe.timeline.filter(row => row[2] !== "Available");
+        if (episodes.length) {
+            const details = element("details");
+            details.append(element("summary", "", "Эпизоды без успешного результата · " + integer(episodes.length)));
+            table(details, ["Интервал", "Результат", "Причина"], episodes.map(([from, to, state, reason]) => [time(from) + " — " + time(to), label(state), label(reason)]));
+            box.append(details);
+        }
+    }
+}
+function webSection() {
+    const groups = report.applications.filter(group => ["nginx", "apache"].includes(group.kind));
+    if (!groups.length && report.role !== "portal") return;
+    const root = section("web", "Веб-сервер", "Снимки раз в минуту. Короткие пики между снимками могут быть не видны.");
+    const grid = element("div", "grid");
+    root.append(grid);
+    for (const group of groups) {
+        if (group.kind === "nginx") {
+            const box = chart(grid, "Соединения Nginx", "соединений", [series(group, "active_connections", "Активные"), series(group, "reading", "Чтение"), series(group, "writing", "Обработка / ответ"), series(group, "waiting", "Keep-alive")], "Waiting — простаивающие keep-alive-соединения, не очередь запросов.");
+            box.append(element("div", "source", group.source));
+        } else {
+            const lines = [series(group, "busy_workers", "Заняты"), series(group, "idle_workers", "Свободны")];
+            if (metric(group, "max_workers")) lines.push(series(group, "max_workers", "Подтвержденный лимит"));
+            const box = chart(grid, "Обработчики Apache", "обработчиков", lines, metric(group, "max_workers") ? "MaxRequestWorkers задан явно." : "Лимит MaxRequestWorkers не подтвержден; Busy + Idle не считается лимитом.");
+            box.append(element("div", "source", group.source));
+        }
+    }
+    if (!groups.length) root.append(element("div", "empty", "Нет сохраненных снимков веб-сервера"));
+}
+function mysqlSection() {
+    const groups = report.applications.filter(group => group.kind === "mysql");
+    if (!groups.length && report.role !== "db-main") return;
+    const root = section("mysql", "База данных", "Счетчики MySQL / Percona. Скорости считаются между успешными снимками с интервалом не более 90 секунд, без обнаруженных сбросов.");
+    for (const group of groups) {
+        root.append(element("div", "source", group.source));
+        cards(root, [
+            {title: "Соединения, последнее", value: integer(metric(group, "threads_connected")?.last), note: "Лимит: " + integer(metric(group, "max_connections")?.last)},
+            {title: "Активные потоки, максимум", value: integer(metric(group, "threads_running")?.max), note: "Threads_running, по снимкам"},
+            {title: "Ожидают блокировку строк", value: integer(metric(group, "innodb_row_lock_current_waits")?.max), note: "Максимум текущих ожиданий"},
+            {title: "Slow_queries", value: fmt(metric(group, "slow_queries_per_s")?.mean, "/с"), note: "Средняя скорость прироста счетчика"}
+        ]);
+        const grid = element("div", "grid");
+        root.append(grid);
+        chart(grid, "Соединения и активные потоки", "потоков", [series(group, "threads_connected", "Соединения"), series(group, "threads_running", "Активные потоки")]);
+        chart(grid, "Запросы к БД", "запр./с", [series(group, "questions_per_s", "Questions"), series(group, "queries_per_s", "Queries")], "Это разные счетчики; их не нужно складывать. Включают обращения мониторинга.");
+        chart(grid, "Ожидания блокировок строк", "ожиданий", [series(group, "innodb_row_lock_current_waits", "Текущие ожидания")]);
+        chart(grid, "Новые ожидания блокировок", "ожид./с", [series(group, "innodb_row_lock_waits_per_s", "Прирост ожиданий")]);
+    }
+    for (const log of report.logs.filter(group => group.slow)) {
+        const slow = log.slow;
+        cards(root, [
+            {title: "Запросы в slow log", value: integer(slow.count), note: "Только сохраненная выборка slow log"},
+            {title: "Средняя длительность", value: fmt(slow.mean_s, "с")},
+            {title: "Максимальная длительность", value: fmt(slow.max_s, "с")},
+            {title: "Проверено строк", value: integer(slow.rows_examined), note: "Сумма Rows_examined этой выборки"}
+        ]);
+        const grid = element("div", "grid");
+        root.append(grid);
+        chart(grid, "Длительности из slow log", "с", [{title: "Средняя", values: slow.mean_series}, {title: "Максимальная", values: slow.max_series}], "Не распределение длительностей всех SQL-запросов.");
+        chart(grid, "Записи slow log", "записей/интервал", [{title: "Сохраненные запросы", values: log.series}], "Ноль означает отсутствие сохраненных записей, не доказанное отсутствие медленных запросов.");
+    }
+    if (!groups.length) root.append(element("div", "empty", "Нет сохраненных снимков БД"));
+}
+function infrastructureSection() {
+    const root = section("infrastructure", "Ресурсы сервера", "Линии — средние по доступным измерениям интервала. Отсутствующие интервалы не интерполируются.");
+    const grid = element("div", "grid");
+    root.append(grid);
+    const cpu = firstNative("cpu"), memory = firstNative("memory"), swap = firstNative("swap"), queue = firstNative("queue");
+    chart(grid, "CPU", "%", [
+        {title: "Выполнение", values: cpuSeries()}, series(cpu, "iowait_pct", "I/O wait"), series(cpu, "steal_pct", "Steal")
+    ], "Средняя по " + integer(report.inventory.logical_cpus) + " логическим CPU. Загрузка отдельного ядра не показана.");
+    chart(grid, "Доступная оперативная память", "GiB", [series(memory, "available_kib", "MemAvailable", 1 / 1048576)], "Всего RAM: " + fmt(finite(report.inventory.memory_total_kib) ? report.inventory.memory_total_kib / 1048576 : null, "GiB") + ". Файловый кеш сам по себе не означает нехватку памяти.");
+    chart(grid, "Очередь и блокированные задачи", "задач", [series(queue, "runnable", "Готовы выполняться"), series(queue, "blocked", "Блокированы"), series(queue, "load1", "Load average · 1 мин")], "Load average — не процент загрузки CPU.");
+    chart(grid, "Обмен со swap", "страниц/с", [series(swap, "in_pages_per_s", "Swap in"), series(swap, "out_pages_per_s", "Swap out")]);
+    chart(grid, "Занятый swap", "GiB", [series(swap, "used_kib", "Использовано", 1 / 1048576)], "Занятый swap без активного обмена не доказывает текущий дефицит RAM.");
+    const memoryBox = panel(grid, "Память · минимум / последнее", "По сохраненным измерениям, без вывода по каждому CPU.");
+    table(memoryBox, ["Показатель", "Минимум", "Последнее"], [
+        ["Доступно RAM, GiB", fmt(finite(metric(memory, "available_kib")?.min) ? metric(memory, "available_kib").min / 1048576 : null), fmt(finite(metric(memory, "available_kib")?.last) ? metric(memory, "available_kib").last / 1048576 : null)],
+        ["Swap занят, GiB", fmt(finite(metric(swap, "used_kib")?.min) ? metric(swap, "used_kib").min / 1048576 : null), fmt(finite(metric(swap, "used_kib")?.last) ? metric(swap, "used_kib").last / 1048576 : null)]
+    ]);
+    diskSection(root);
+    networkSection(root);
+    filesystemSection(root);
+}
+function deviceCharts(parent, title, groups, draw, rank) {
+    if (!groups.length) { panel(parent, title).append(element("div", "empty", "Нет измерений")); return; }
+    const sorted = [...groups].sort((a, b) => rank(b) - rank(a) || a.entity.localeCompare(b.entity));
+    const holder = panel(parent, title);
+    const selector = element("select", "selector");
+    selector.setAttribute("aria-label", title + ": выбор устройства");
+    sorted.forEach((group, index) => {
+        const option = element("option", "", decoded(group.entity));
+        option.value = String(index);
+        selector.append(option);
+    });
+    holder.querySelector(".panel-heading").append(selector);
+    const target = element("div", "grid");
+    holder.append(target);
+    const update = () => { target.replaceChildren(); draw(target, sorted[Number(selector.value)]); };
+    selector.addEventListener("change", update);
+    update();
+}
+function diskSection(root) {
+    root.append(element("h3", "subtitle", "Дисковые устройства"));
+    const groups = native("disk");
+    const box = panel(root, "Диски · пики исходных измерений", "Устройства не суммируются: логический том и нижележащий диск могут отражать одни операции. Util не является универсальной мерой насыщения.");
+    table(box, ["Устройство", "IOPS, макс.", "await, макс., мс", "Очередь, макс.", "Util, макс., %"], groups.map(group => [decoded(group.entity), fmt(metric(group, "iops")?.max), fmt(metric(group, "await_ms")?.max), fmt(metric(group, "queue")?.max), fmt(metric(group, "util_pct")?.max)]));
+    deviceCharts(root, "Графики выбранного диска", groups, (target, group) => {
+        chart(target, "Задержка операций", "мс", [series(group, "await_ms", "await")], "Среднее взвешено по числу I/O; без операций нет значения await.");
+        chart(target, "Чтение и запись", "MiB/с", [series(group, "read_kib_per_s", "Чтение", 1 / 1024), series(group, "write_kib_per_s", "Запись", 1 / 1024)]);
+        chart(target, "Очередь диска", "операций", [series(group, "queue", "Средняя очередь")]);
+        chart(target, "Активность устройства", "%", [series(group, "util_pct", "Util")]);
+    }, group => metric(group, "iops")?.mean || 0);
+}
+function networkSection(root) {
+    root.append(element("h3", "subtitle", "Сеть"));
+    deviceCharts(root, "Графики выбранного интерфейса", native("network"), (target, group) => {
+        chart(target, "Сетевой трафик", "MiB/с", [series(group, "rx_kib_per_s", "Прием", 1 / 1024), series(group, "tx_kib_per_s", "Передача", 1 / 1024)]);
+        chart(target, "Ошибки и отброшенные пакеты", "пакетов/с", [series(group, "rx_errors_per_s", "Ошибки приема"), series(group, "tx_errors_per_s", "Ошибки передачи"), series(group, "rx_drops_per_s", "Отброшено при приеме"), series(group, "tx_drops_per_s", "Отброшено при передаче")]);
+    }, group => group.entity === "lo" ? -1 : (metric(group, "rx_kib_per_s")?.mean || 0) + (metric(group, "tx_kib_per_s")?.mean || 0));
+}
+function filesystemSection(root) {
+    root.append(element("h3", "subtitle", "Место и inode"));
+    const groups = native("filesystem");
+    const box = panel(root, "Файловые системы · последнее измерение");
+    table(box, ["Точка монтирования", "Доступно", "Доступно, %", "Свободно inode, %", "Время"], groups.map(group => [
+        decoded(group.entity), bytes(metric(group, "space_available_bytes")?.last), fmt(metric(group, "space_available_pct")?.last), fmt(metric(group, "inodes_free_pct")?.last), time(metric(group, "space_available_bytes")?.last_at)
+    ]));
+    deviceCharts(root, "История свободного места", groups, (target, group) => {
+        chart(target, "Доступное место", "GiB", [series(group, "space_available_bytes", "Доступно", 1 / 1073741824)]);
+        chart(target, "Свободные inode", "%", [series(group, "inodes_free_pct", "Свободно inode")]);
+    }, group => decoded(group.entity) === "/" ? 1 : 0);
+}
+function logsSection() {
+    const root = section("logs", "Сообщения и события", "Счетчики строк журналов, не число уникальных инцидентов. Обычные уведомления не считаются ошибками.");
+    const rows = [];
+    for (const group of report.logs.filter(group => group.kind !== "mysql_slow")) {
+        for (const [level, category, count] of group.categories) rows.push({source: group.source, kind: group.kind, level, category, count});
+    }
+    rows.sort((a, b) => b.count - a.count);
+    const box = panel(root, "Датированные сообщения за период");
+    if (rows.length) {
+        table(box, ["Источник", "Уровень", "Категория", "Записей"], rows.map(row => [label(row.kind), label(row.level), label(row.category), integer(row.count)]));
+    } else box.append(element("div", "empty", "Нет сохраненных датированных сообщений за этот период"));
+    const os = Object.entries(report.quality.os_events);
+    if (os.length) {
+        const events = panel(root, "События ОС за период", "boot_observed — первое сохраненное наблюдение загрузки, не точное время перезагрузки.");
+        table(events, ["Категория", "Сообщений"], os.map(([name, count]) => [label(name), integer(count)]));
+    }
+}
+function qualitySection() {
+    const root = section("quality", "Качество данных", "Технические детали сбора. Свежий запуск не означает, что источник уже дочитан до текущего времени.");
+    const pending = report.operations.filter(job => finite(job.remaining) && job.remaining > 0);
+    const stale = report.operations.filter(job => !finite(job.last_completion) || report.end_epoch - job.last_completion > job.stale_after_s);
+    const limits = report.operations.filter(job => job.batch_limit === 1);
+    const notes = [];
+    if (pending.length) notes.push("Непрочитанные данные: " + pending.map(job => job.job + " · " + bytes(job.remaining)).join("; ") + ".");
+    if (stale.length) notes.push("Нет свежего успешного завершения у " + stale.length + " задач.");
+    if (limits.length) notes.push("Чтение событий ОС достигает лимита порции; отставание неизвестно.");
+    if (notes.length) root.append(element("div", "hint", notes.join(" ")));
+    const details = element("details");
+    details.append(element("summary", "", "Сборщики, отказы разбора и сообщения без времени"));
+    root.append(details);
+    const jobsBox = panel(details, "Последние завершения до конца периода", "Предупреждение сборщика не равно недоступности портала. Полнота наблюдений не подтверждается только этой таблицей.");
+    table(jobsBox, ["Задача", "Последний результат", "Завершение с кодом 0 / 2", "Осталось прочитать", "Предупреждений за период"], report.operations.map(job => {
+        const fresh = finite(job.last_completion) && report.end_epoch - job.last_completion <= job.stale_after_s;
+        return [job.job, badge(label(job.last_outcome || "Unknown"), fresh && job.last_outcome === "ok" ? "good" : "warn"), time(job.last_completion), finite(job.remaining) ? bytes(job.remaining) : "—", integer(job.outcomes.warning || 0)];
+    }));
+    const qualityNames = {
+        http_rejected: "Нераспознанные строки HTTP · вся история", http_malformed: "Поврежденные HTTP-записи · выбранные суточные файлы", application_malformed: "Поврежденные записи приложений · вся прочитанная история", infrastructure_malformed: "Поврежденные инфраструктурные записи · прочитанные файлы", availability_malformed: "Поврежденные результаты доступности · период", availability_conflicts: "Противоречащие результаты доступности · период", operations_malformed: "Поврежденные записи запусков · прочитанная история", operations_conflicts: "Конфликты запусков · прочитанная история", journal_rejected: "Нераспознанные события ОС · вся история", native_compressed: "Пропущенные сжатые native-файлы", native_boundary_intervals: "Интервалы ресурсов, пересекающие начало периода", native_overlaps: "Исключенные перекрывающиеся интервалы ресурсов", status_conflicts: "Конфликтующие снимки приложений", infrastructure_read_failures: "Неудачные инфраструктурные чтения · период"
+    };
+    const counters = Object.entries(report.quality.counters).filter(([, count]) => count > 0).map(([key, count]) => [qualityNames[key] || key, integer(count)]);
+    for (const [source, count] of Object.entries(report.quality.rejected_logs)) if (count) counters.push([source + " · нераспознанные строки · вся история", integer(count)]);
+    for (const [source, count] of Object.entries(report.quality.gaps)) if (count) counters.push([source + " · возможные пробелы · вся история", integer(count)]);
+    const qualityBox = panel(details, "Ограничения и качество входных данных");
+    if (counters.length) table(qualityBox, ["Показатель", "Количество"], counters);
+    else qualityBox.append(element("p", "panel-note", "В прочитанных файлах отказы разбора и конфликты не обнаружены. Это не доказательство полной истории."));
+    if (report.quality.undated.length) {
+        const undated = panel(details, "Сообщения без времени · вся сохраненная история", "Не привязываются к выбранному периоду и не попадают на временные графики.");
+        table(undated, ["Источник", "Семейство", "Строк"], report.quality.undated.map(([source, family, count]) => [source, label(family), integer(count)]));
+    }
+    const gaps = report.applications.filter(group => group.failures || group.resets || group.long_intervals);
+    if (gaps.length) {
+        const box = panel(details, "Снимки приложений за период");
+        table(box, ["Источник", "Успешных", "Ошибок чтения", "Сбросов", "Интервалов >90 с"], gaps.map(group => [group.source, integer(group.samples), integer(group.failures), integer(group.resets), integer(group.long_intervals)]));
+    }
+}
+function render() {
+    content.replaceChildren();
+    navigation.replaceChildren();
+    tooltip.hidden = true;
+    document.getElementById("report-title").textContent = report.role === "portal" ? "Портал · отчет мониторинга" : "Основная БД · отчет мониторинга";
+    document.getElementById("period").textContent = time(report.start) + " — " + time(report.end) + " · " + (zoneControl.value === "UTC" ? "UTC" : "Москва, UTC+3");
+    document.getElementById("generated").textContent = "Сформирован " + time(report.generated) + " · Шаг графиков: " + duration(report.step) + " · Статический снимок, не обновляется автоматически";
+    overview();
+    httpSection();
+    availabilitySection();
+    webSection();
+    mysqlSection();
+    infrastructureSection();
+    logsSection();
+    qualitySection();
+}
+zoneControl.addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
