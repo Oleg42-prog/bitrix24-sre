@@ -31,7 +31,7 @@ def metrics($map; $area; $entity; $time; $interval):
 if (.sysstat.hosts | type) != "array" or (.sysstat.hosts | length) != 1 then error("expected one sysstat host") else .sysstat.hosts[0] end
 | if (.statistics | type) != "array" then error("missing statistics") else . end
 | (
-    (.statistics[]
+    (.statistics[] | select(. != {})
      | . as $sample | (.timestamp | utc_time) as $time | .timestamp.interval as $interval
      | if ($interval | type) != "number" or $interval < 0 or $interval > 31536000 then error("invalid interval") else . end
      | (
