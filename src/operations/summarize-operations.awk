@@ -154,7 +154,7 @@ END {
             if (last_outcome[job] == "incomplete") {
                 age = end_epoch - epoch(last_start[job])
                 printf "  incomplete_age_s=%.0f state=%s; process liveness is not inspected\n", \
-                    age, age > last_budget[job] + 5 ? "overdue_or_interrupted" : "running_or_interrupted"
+                    age, (age > last_budget[job] + 5 ? "overdue_or_interrupted" : "running_or_interrupted")
             }
         }
         printf "Last completed (exit 0/2): %s; last zero exit: %s\n", \
@@ -172,7 +172,7 @@ END {
             printf "Latest completed counters: %s\n", completed_summary[job]
             remaining = metric(completed_summary[job], "remaining")
             limit = metric(completed_summary[job], "batch_limit_reached")
-            if (remaining != "N/A") printf "Unread source bytes: %s; backlog=%s\n", remaining, remaining + 0 > 0 ? "yes" : "not_detected_at_read"
+            if (remaining != "N/A") printf "Unread source bytes: %s; backlog=%s\n", remaining, (remaining + 0 > 0 ? "yes" : "not_detected_at_read")
             if (limit == "1") print "Journal batch limit reached: more entries may remain; backlog size is Unknown."
         }
     }
