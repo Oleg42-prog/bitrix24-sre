@@ -131,6 +131,16 @@ function category(line, lower) {
     return "other"
 }
 
+function undated_category(line) {
+    if (line ~ /^msmtp:[[:space:]]+/) return "msmtp"
+    if (line ~ /^Syntax Warning:[[:space:]]+/) return "syntax_warning"
+    if (line ~ /^Syntax Error:[[:space:]]+/) return "syntax_error"
+    if (line ~ /^This file looks like ZIP archive or Office 2007 or later file\.[[:space:]]*$/ \
+        || line ~ /^Not supported by catdoc[[:space:]]*$/) return "catdoc"
+    if (line ~ /^libpng warning:[[:space:]]+/) return "libpng_warning"
+    return ""
+}
+
 function close_output(path) {
     if (close(path) != 0) {
         io_failed = 1
@@ -148,6 +158,11 @@ function reject(reason, at) {
     printf "%.0f\t%s\n", at, reason >> (output_dir "/rejected.tsv")
 }
 
+function record_undated(name, at) {
+    undated++
+    printf "%.0f\t%s\t%s\t%s\n", at, source_id, kind, name >> (output_dir "/undated.tsv")
+}
+
 function emit(time, level, name, duration, lock_time, examined, sent, code) {
     printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", \
         time, source_id, kind, level, name, duration, lock_time, examined, sent, code \
@@ -162,6 +177,7 @@ function mark_safe(bytes, lines) {
     safe_accepted = accepted
     safe_rejected = rejected
     safe_ignored = ignored
+    safe_undated = undated
     safe_last = last_timestamp
 }
 
@@ -207,7 +223,7 @@ function slow_line(line, at, length_bytes, fields, time) {
     }
 }
 
-function consume(line, at, length_bytes, time, level, code, fields) {
+function consume(line, at, length_bytes, time, level, code, fields, undated_name) {
     at = start_offset + consumed
     length_bytes = length(line) + 1
     consumed += length_bytes
@@ -222,7 +238,11 @@ function consume(line, at, length_bytes, time, level, code, fields) {
     time = header_time(line)
 
     if (time == "") {
-        if (line ~ /^[[:space:]]*$/ || line ~ /^[[:space:]]*(#[0-9]+|Stack trace:|PHP Stack trace:|thrown in |--+)/ \
+        undated_name = kind == "apache_error" ? undated_category(line) : ""
+
+        if (undated_name != "") {
+            record_undated(undated_name, at)
+        } else if (line ~ /^[[:space:]]*$/ || line ~ /^[[:space:]]*(#[0-9]+|Stack trace:|PHP Stack trace:|thrown in |--+)/ \
             || (kind == "bitrix_exception" && line !~ /^[0-9]{4}-/) \
             || (kind == "mysql_error" \
                 && (line ~ /^[[:space:]]*Mutex at 0x[[:xdigit:]]+, Mutex [[:alnum:]_]+ created [^[:space:]]+:[0-9]+, locked by [0-9]+([[:space:]]|$)/ \
@@ -281,8 +301,14 @@ END {
         close_output(output_dir "/rejected.tsv")
     }
 
-    printf "%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%s\n", \
+    if (safe_undated > 0) {
+        close_output(output_dir "/undated.tsv")
+    }
+
+    printf "%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%s", \
         safe_consumed, safe_records, safe_accepted, safe_rejected, safe_ignored, \
         (safe_last == "" ? "-" : safe_last) > (output_dir "/stats.tsv")
+    if (safe_undated > 0) printf "\t%.0f", safe_undated > (output_dir "/stats.tsv")
+    printf "\n" > (output_dir "/stats.tsv")
     close_output(output_dir "/stats.tsv")
 }

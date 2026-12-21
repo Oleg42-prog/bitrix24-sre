@@ -99,6 +99,14 @@ $1 == "Q" {
     ignored[$3] += $6
     batches[$3] += $7
     gaps[$3] += $8
+    undated_metadata[$3] += $9
+    next
+}
+
+$1 == "U" {
+    undated_sources[$3] = 1
+    undated_counts[$3][$5] += $6
+    undated_total[$3] += $6
     next
 }
 
@@ -248,8 +256,22 @@ END {
     if (count == 0) print "N/A"
     for (item = 1; item <= count; item++) {
         source = order[item]
-        printf "  %s: batches=%.0f rejected_lines=%.0f ignored_body_or_blank_lines=%.0f possible_gaps=%.0f\n", \
-            source, batches[source], rejected[source], ignored[source], gaps[source]
+        printf "  %s: batches=%.0f rejected_lines=%.0f ignored_body_or_blank_lines=%.0f possible_gaps=%.0f undated_lines=%.0f\n", \
+            source, batches[source], rejected[source], ignored[source], gaps[source], undated_metadata[source]
+    }
+
+    print "\nMessages without timestamps (all retained history, NOT limited to the report period):"
+    print "Counts are log lines, not unique failures; no event time, timeline bucket or SLI is inferred."
+    count = asorti(undated_sources, order)
+    if (count == 0) print "N/A"
+    for (item = 1; item <= count; item++) {
+        source = order[item]
+        printf "  %s / apache_error: lines=%.0f\n", source, undated_total[source]
+        category_count = asorti(undated_counts[source], category_order)
+        for (index_number = 1; index_number <= category_count; index_number++) {
+            name = category_order[index_number]
+            printf "    family %-24s %.0f\n", name, undated_counts[source][name]
+        }
     }
 
     count = asorti(malformed, order)

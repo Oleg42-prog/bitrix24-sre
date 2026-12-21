@@ -15,7 +15,8 @@ usage() {
         'Reads saved application batches only; includes the existing HTTP report when available.' \
         'UTC periods are start-inclusive, end-exclusive. Default: 1h. Requires GNU awk.' \
         'Counter rates require successful consecutive snapshots at most 90 seconds apart.' \
-        'Batch rejection/gap/ignored-line counts cover all available history, not just the period.' \
+        'Batch rejection/gap/ignored/undated-line counts cover all available history, not just the period.' \
+        'Recognized undated Apache messages are reported separately, never assigned an event time or SLI.' \
         'No SQL, HTTP requests, source logs, configuration changes or cleanup are performed.' \
         'Exit: 0 report complete, 2 malformed saved records excluded; other errors stop the report.'
 }
@@ -68,28 +69,37 @@ for source_dir in "$data_dir/logs"/*; do
     validate_source_id "$source_id"
     source_rejected=0
     source_ignored=0
+    source_undated=0
     source_batches=0
     find "$source_dir" -mindepth 1 -maxdepth 1 -type d -name 'batch-*' -print0 > "$work_dir/batches.list"
 
     while IFS= read -r -d '' batch_path; do
         [[ -r "$batch_path/stats.tsv" && -r "$batch_path/checkpoint.tsv" ]] || fail 'Log batch metadata is missing.'
         extra=''
-        IFS=$'\t' read -r bytes records accepted rejected ignored last_timestamp extra < "$batch_path/stats.tsv"
+        IFS=$'\t' read -r bytes records accepted rejected ignored last_timestamp undated extra < "$batch_path/stats.tsv"
+        undated=${undated:-0}
 
-        for value in "$bytes" "$records" "$accepted" "$rejected" "$ignored"; do
+        for value in "$bytes" "$records" "$accepted" "$rejected" "$ignored" "$undated"; do
             [[ "$value" =~ ^(0|[1-9][0-9]{0,14})$ ]] || fail 'Invalid log batch counters.'
         done
 
         [[ -z "$extra" && ( "$last_timestamp" == '-' || "$last_timestamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ) ]] \
             || fail 'Invalid log batch metadata.'
-        (( records == accepted + rejected + ignored )) || fail 'Inconsistent log batch counters.'
+        (( records == accepted + rejected + ignored + undated )) || fail 'Inconsistent log batch counters.'
         source_rejected=$(( source_rejected + rejected ))
         source_ignored=$(( source_ignored + ignored ))
+        source_undated=$(( source_undated + undated ))
         source_batches=$(( source_batches + 1 ))
 
         if (( accepted > 0 )) || [[ -e "$batch_path/events.tsv" || -e "$batch_path/events.tsv.gz" ]]; then
             stream_file "$batch_path/events.tsv" | gawk \
                 -v mode=events -v source_id="$source_id" -v expected_count="$accepted" \
+                -f "$script_dir/normalize-report.awk" >> "$work_dir/input.tsv"
+        fi
+
+        if (( undated > 0 )) || [[ -e "$batch_path/undated.tsv" || -e "$batch_path/undated.tsv.gz" ]]; then
+            stream_file "$batch_path/undated.tsv" | gawk \
+                -v mode=undated -v source_id="$source_id" -v expected_count="$undated" \
                 -f "$script_dir/normalize-report.awk" >> "$work_dir/input.tsv"
         fi
     done < "$work_dir/batches.list"
@@ -102,8 +112,8 @@ for source_dir in "$data_dir/logs"/*; do
         gaps=$(gawk 'END { printf "%.0f", NR }' "$gap_path")
     fi
 
-    printf 'Q\t-\t%s\tlogs\t%s\t%s\t%s\t%s\n' \
-        "$source_id" "$source_rejected" "$source_ignored" "$source_batches" "$gaps" >> "$work_dir/input.tsv"
+    printf 'Q\t-\t%s\tlogs\t%s\t%s\t%s\t%s\t%s\n' \
+        "$source_id" "$source_rejected" "$source_ignored" "$source_batches" "$gaps" "$source_undated" >> "$work_dir/input.tsv"
 done
 
 for source_dir in "$data_dir/status"/*; do

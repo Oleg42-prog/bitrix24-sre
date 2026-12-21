@@ -6,6 +6,8 @@ BEGIN {
     for (item in list) levels[list[item]] = 1
     split("uncaught_exception php_fatal php_parse php_warning php_deprecated php_notice worker_limit connection_limit timeout connection_refused connection_closed permission_denied deadlock crash startup shutdown tls other slow_query", list, " ")
     for (item in list) categories[list[item]] = 1
+    split("msmtp syntax_warning syntax_error catdoc libpng_warning", list, " ")
+    for (item in list) undated_categories[list[item]] = 1
 }
 
 function valid_time(value, fields, epoch) {
@@ -43,6 +45,18 @@ mode == "events" {
         print "E", $0
     } else {
         malformed++
+    }
+    next
+}
+
+mode == "undated" {
+    if (NF != 4 || !integer($1) || $2 != source_id || $3 != "apache_error" \
+        || !($4 in undated_categories) || (have_offset && $1 + 0 <= last_offset)) {
+        malformed++
+    } else {
+        print "U", "-", source_id, $3, $4, 1
+        last_offset = $1 + 0
+        have_offset = 1
     }
     next
 }
@@ -87,9 +101,9 @@ mode == "status" {
 }
 
 END {
-    if (mode == "events") {
+    if (mode == "events" || mode == "undated") {
         if (NR != expected_count) {
-            print "Application event count does not match batch metadata." > "/dev/stderr"
+            print "Application " (mode == "events" ? "event" : "undated message") " count does not match batch metadata." > "/dev/stderr"
             exit 1
         }
     } else {

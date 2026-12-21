@@ -19,6 +19,7 @@ usage() {
         'Renamed logs must remain readable in the same directory; compressed archives are not read.' \
         'Truncation/rewrite records a possible gap; identical rewritten prefixes may be undetectable.' \
         'Stack/body lines are counted as ignored; no timestamp is guessed for undated messages.' \
+        'Recognized external Apache messages without dates are counted separately as undated.' \
         'A slow-query header split across batches waits until its measurements are complete.' \
         'Exit: 0 success, 2 unparsed lines, 75 lock held; other errors stop collection.'
 }
@@ -238,7 +239,10 @@ dd if="$input_fd_path" bs=65536 iflag=skip_bytes,count_bytes skip="$offset" coun
 
 hash_after=$(fingerprint "$offset" "$read_bytes")
 [[ "$hash_before" == "$hash_after" ]] || fail 'Source changed during reading; nothing was committed.'
-IFS=$'\t' read -r consumed records accepted rejected ignored last_timestamp < "$staging_dir/stats.tsv"
+IFS=$'\t' read -r consumed records accepted rejected ignored last_timestamp undated extra < "$staging_dir/stats.tsv"
+undated=${undated:-0}
+[[ "$undated" =~ ^(0|[1-9][0-9]{0,14})$ && -z "$extra" ]] || fail 'Invalid undated message count.'
+(( records == accepted + rejected + ignored + undated )) || fail 'Inconsistent log parser counters.'
 
 if (( consumed == 0 )); then
     (( read_bytes < max_bytes )) || fail 'No complete record fits in MAX_BYTES; checkpoint was not advanced.'
@@ -262,6 +266,7 @@ if [[ "$input_fd" != "$current_fd" ]]; then
     remaining=$(( remaining + current_size ))
 fi
 
-printf 'read=%s events=%s rejected=%s ignored=%s remaining=%s last_timestamp=%s\n' \
-    "$records" "$accepted" "$rejected" "$ignored" "$remaining" "$last_timestamp"
+printf 'read=%s events=%s rejected=%s ignored=%s' "$records" "$accepted" "$rejected" "$ignored"
+if (( undated > 0 )); then printf ' undated=%s' "$undated"; fi
+printf ' remaining=%s last_timestamp=%s\n' "$remaining" "$last_timestamp"
 (( rejected == 0 )) || exit 2
