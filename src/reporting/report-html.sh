@@ -210,7 +210,7 @@ if [[ -r "$native_source" ]]; then
         identity=$(stat -Lc '%d:%i' -- "$path")
         [[ -z "${seen_native[$identity]:-}" ]] || continue
         seen_native[$identity]=1
-        sadf_args=(-j)
+        sadf_args=(-j -U)
         if [[ "${start_utc:0:10}" == "${end_utc:0:10}" ]]; then
             sadf_args+=(-s "${start_utc:11:8}" -e "${end_utc:11:8}")
         fi
@@ -242,7 +242,7 @@ if [[ "$role" == portal ]]; then
         batch_list "$source_path"
         while IFS= read -r -d '' batch; do
             name=${batch##*/}
-            [[ "$name" =~ ^batch-(-?[0-9]{1,12})$ ]] || fail 'Invalid availability batch name.'
+            [[ "$name" =~ ^batch-(-?[1-9][0-9]{0,11}|0)$ ]] || fail 'Invalid availability batch name.'
             slot=${BASH_REMATCH[1]}
             (( slot >= start_epoch / 60 * 60 && slot < end_epoch )) || continue
             mapfile -t metadata < "$batch/policy.tsv"

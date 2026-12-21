@@ -1,8 +1,20 @@
 def utc_time:
-    if type != "object" or .utc != 1
-        or (.date | type) != "string" or (.date | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not)
-        or (.time | type) != "string" or (.time | test("^[0-9]{2}:[0-9]{2}:[0-9]{2}$") | not)
-    then error("invalid UTC timestamp") else .date + "T" + .time + "Z" end;
+    if type != "object" then error("invalid UTC timestamp object")
+    elif .utc != 1 and .utc != true then error("non-UTC timestamp")
+    elif .date == "" then
+        .time
+        | if type == "string" and test("^[0-9]{1,12}$") then tonumber
+          elif type == "number" then .
+          else error("invalid UTC epoch timestamp") end
+        | if . < 0 or . > 253402300799 or . != floor then error("invalid UTC epoch range")
+          else gmtime | strftime("%Y-%m-%dT%H:%M:%SZ") end
+    elif (.date | type) == "string" and (.time | type) == "string" then
+        if (.date | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and (.time | test("^[0-9]{2}:[0-9]{2}:[0-9]{2}$")) then
+            (.date + "T" + .time + "Z") as $time
+            | if ($time | strptime("%Y-%m-%dT%H:%M:%SZ") | mktime | strftime("%Y-%m-%dT%H:%M:%SZ")) == $time
+              then $time else error("invalid UTC calendar date") end
+        else error("invalid UTC date/time format") end
+    else error("invalid UTC timestamp fields") end;
 
 def entity:
     if type != "string" or length == 0 or length > 1024 then error("invalid entity") else @uri end;
