@@ -226,7 +226,7 @@ if [[ -r "$native_source" ]]; then
             "$work_dir/native.json" | sha256sum)
         [[ -z "$native_host" || "$native_host" == "$current_host" ]] || fail 'Native registration contains different hosts.'
         native_host=$current_host
-        jq -r --arg source_id="$role" -f "$source_dir/infrastructure/normalize-sysstat.jq" "$work_dir/native.json" \
+        jq -r --arg source_id "$role" -f "$source_dir/infrastructure/normalize-sysstat.jq" "$work_dir/native.json" \
             | gawk -v source_id="$role" -f "$source_dir/infrastructure/normalize-report.awk" \
             | gawk 'BEGIN { FS=OFS="\t" } { $1="I" $1; print }' >> "$work_dir/input.tsv"
     done < "$work_dir/native.list"
