@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
 
 export LC_ALL=C
@@ -10,6 +11,16 @@ fail() {
     exit 1
 }
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source "$script_dir/../infrastructure/log-archives.sh"
+archives_options "$@"
+shift "$archives_option_count"
+if (( $# == 1 )) && [[ "$1" == --help ]]; then
+    printf '%s\n' 'Usage: bash collect-http.sh [ARCHIVE_OPTIONS] LOG_PATH STORAGE_PATH [MAX_BYTES]'
+    archives_help
+    exit 0
+fi
+
 if (( $# < 2 || $# > 3 )); then
     fail "Usage: bash collect-http.sh LOG_PATH STORAGE_PATH [MAX_BYTES]"
 fi
@@ -18,12 +29,12 @@ max_bytes=${3:-8388608}
 [[ "$max_bytes" =~ ^[1-9][0-9]{0,8}$ ]] || fail "MAX_BYTES must be a positive integer."
 (( max_bytes <= 67108864 )) || fail "MAX_BYTES must not exceed 67108864."
 
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 parser_path="$script_dir/parse-http.awk"
 [[ -r "$parser_path" ]] || fail "Cannot read parse-http.awk."
 
 source_path=$(readlink -f -- "$1")
 [[ -f "$source_path" && -r "$source_path" ]] || fail "The source must be a readable regular file."
+[[ "$source_path" != *.gz ]] || fail 'LOG_PATH must be the uncompressed current log; use archive options for gzip inputs.'
 
 mkdir -p -- "$2"
 storage_path=$(cd -- "$2" && pwd -P)
@@ -41,6 +52,7 @@ staging_dir=''
 state_temp=''
 
 cleanup() {
+    archives_cleanup
     if [[ -n "$staging_dir" && -d "$staging_dir" ]]; then
         rm -f -- "$staging_dir"/*.tsv
         rmdir -- "$staging_dir"
@@ -94,6 +106,7 @@ batch_name() {
 exec {current_fd}<"$source_path"
 current_fd_path="/proc/$$/fd/$current_fd"
 read -r current_device current_inode current_size < <(stat -Lc '%d %i %s' -- "$current_fd_path")
+archives_initialize
 
 if [[ -f "$checkpoint_path" ]]; then
     load_checkpoint "$checkpoint_path"
@@ -105,6 +118,7 @@ else
     generation=1
     device=$current_device
     inode=$current_inode
+    archives_initial_source
     offset=0
     anchor='-'
     save_checkpoint
@@ -123,6 +137,20 @@ while [[ -d "$data_dir/$(batch_name)" ]]; do
     (( offset > previous_offset )) || fail "Committed batch does not advance the checkpoint."
     save_checkpoint
 done
+
+archives_parse() {
+    gawk \
+        -v output_dir="$staging_dir" \
+        -v start_offset="$offset" \
+        -v last_complete="$last_complete" \
+        -f "$parser_path"
+}
+
+archives_prepare
+if (( archives_active )); then
+    archives_collect http
+    exit 0
+fi
 
 input_fd=$current_fd
 
@@ -197,6 +225,7 @@ if (( offset == source_size )) && [[ "$input_fd" != "$current_fd" ]]; then
         read -r candidate_device candidate_inode candidate_mtime < <(stat -Lc '%d %i %Y' -- "$candidate")
         [[ "$candidate_device $candidate_inode" != "$device $inode" ]] || continue
         [[ "$candidate_device $candidate_inode" != "$current_device $current_inode" ]] || continue
+        if archives_known_source "$candidate_device" "$candidate_inode"; then continue; fi
 
         (( candidate_mtime < previous_mtime )) \
             || fail "Additional rotated sources may contain unread records. Collection stopped instead of skipping them."

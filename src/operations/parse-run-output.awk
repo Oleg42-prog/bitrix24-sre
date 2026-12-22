@@ -1,5 +1,5 @@
 BEGIN {
-    split("read accepted events rejected ignored undated remaining rows batch_limit_reached incomplete_tail pending_record", names, " ")
+    split("read accepted events rejected ignored undated remaining rows batch_limit_reached incomplete_tail pending_record archive_bootstrap archive_files_remaining archive_remaining_bytes", names, " ")
     for (item in names) allowed[names[item]] = 1
 }
 

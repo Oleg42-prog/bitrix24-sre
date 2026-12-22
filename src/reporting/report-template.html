@@ -469,10 +469,12 @@ function qualitySection() {
     const pending = report.operations.filter(job => finite(job.remaining) && job.remaining > 0);
     const stale = report.operations.filter(job => !finite(job.last_completion) || report.end_epoch - job.last_completion > job.stale_after_s);
     const limits = report.operations.filter(job => job.batch_limit === 1);
+    const archives = report.operations.filter(job => job.archive_bootstrap === 1);
     const notes = [];
     if (pending.length) notes.push("Непрочитанные данные: " + pending.map(job => job.job + " · " + bytes(job.remaining)).join("; ") + ".");
     if (stale.length) notes.push("Нет свежего успешного завершения у " + stale.length + " задач.");
     if (limits.length) notes.push("Чтение событий ОС достигает лимита порции; отставание неизвестно.");
+    if (archives.length) notes.push("Читаются архивы: " + archives.map(job => job.job + " · осталось архивов: " + integer(job.archive_files_remaining)).join("; ") + ". Текущий журнал еще не обработан.");
     if (notes.length) root.append(element("div", "hint", notes.join(" ")));
     const details = element("details");
     details.append(element("summary", "", "Сборщики, отказы разбора и сообщения без времени"));
@@ -480,7 +482,8 @@ function qualitySection() {
     const jobsBox = panel(details, "Последние завершения до конца периода", "Предупреждение сборщика не равно недоступности портала. Полнота наблюдений не подтверждается только этой таблицей.");
     table(jobsBox, ["Задача", "Последний результат", "Завершение с кодом 0 / 2", "Осталось прочитать", "Предупреждений за период"], report.operations.map(job => {
         const fresh = finite(job.last_completion) && report.end_epoch - job.last_completion <= job.stale_after_s;
-        return [job.job, badge(label(job.last_outcome || "Unknown"), fresh && job.last_outcome === "ok" ? "good" : "warn"), time(job.last_completion), finite(job.remaining) ? bytes(job.remaining) : "—", integer(job.outcomes.warning || 0)];
+        const unread = job.archive_bootstrap === 1 ? integer(job.archive_files_remaining) + " арх.; " + bytes(job.archive_remaining_bytes) + " в последнем" : finite(job.remaining) ? bytes(job.remaining) : "—";
+        return [job.job, badge(label(job.last_outcome || "Unknown"), fresh && job.last_outcome === "ok" ? "good" : "warn"), time(job.last_completion), unread, integer(job.outcomes.warning || 0)];
     }));
     const qualityNames = {
         http_rejected: "Нераспознанные строки HTTP · вся история", http_malformed: "Поврежденные HTTP-записи · выбранные суточные файлы", application_malformed: "Поврежденные записи приложений · вся прочитанная история", infrastructure_malformed: "Поврежденные инфраструктурные записи · прочитанные файлы", availability_malformed: "Поврежденные результаты доступности · период", availability_conflicts: "Противоречащие результаты доступности · период", operations_malformed: "Поврежденные записи запусков · прочитанная история", operations_conflicts: "Конфликты запусков · прочитанная история", journal_rejected: "Нераспознанные события ОС · вся история", native_compressed: "Пропущенные сжатые native-файлы", native_boundary_intervals: "Интервалы ресурсов, пересекающие начало периода", native_overlaps: "Исключенные перекрывающиеся интервалы ресурсов", status_conflicts: "Конфликтующие снимки приложений", infrastructure_read_failures: "Неудачные инфраструктурные чтения · период"

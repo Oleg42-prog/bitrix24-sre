@@ -171,6 +171,10 @@ END {
         if (job in completed_summary) {
             printf "Latest completed counters: %s\n", completed_summary[job]
             remaining = metric(completed_summary[job], "remaining")
+            if (metric(completed_summary[job], "archive_bootstrap") == "1") {
+                printf "Archive bootstrap: queued archives remaining=%s; unread decoded bytes in last archive=%s; live input not reached yet.\n", \
+                    metric(completed_summary[job], "archive_files_remaining"), metric(completed_summary[job], "archive_remaining_bytes")
+            }
             limit = metric(completed_summary[job], "batch_limit_reached")
             if (remaining != "N/A") printf "Unread source bytes: %s; backlog=%s\n", remaining, (remaining + 0 > 0 ? "yes" : "not_detected_at_read")
             if (limit == "1") print "Journal batch limit reached: more entries may remain; backlog size is Unknown."

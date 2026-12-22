@@ -518,11 +518,14 @@ function emit_operations(count, order, item, job, names, name_count, name_number
     for (item = 1; item <= count; item++) {
         job = order[item]
         stale = 2 * job_interval[job] + job_budget[job] + 5
-        printf "%s{\"job\":%s,\"last_attempt\":%s,\"last_completion\":%s,\"last_outcome\":%s,\"stale_after_s\":%.0f,\"remaining\":%s,\"batch_limit\":%s,\"outcomes\":{", \
+        printf "%s{\"job\":%s,\"last_attempt\":%s,\"last_completion\":%s,\"last_outcome\":%s,\"stale_after_s\":%.0f,\"remaining\":%s,\"batch_limit\":%s,\"archive_bootstrap\":%s,\"archive_files_remaining\":%s,\"archive_remaining_bytes\":%s,\"outcomes\":{", \
             (item > 1 ? "," : ""), quote(job), (job in job_attempt_at ? numeric(job_attempt_at[job]) : "null"), \
             (job in job_completion ? numeric(job_completion[job]) : "null"), quote(job_outcome[job]), stale, \
             (job in job_counters && "remaining" in job_counters[job] ? numeric(job_counters[job]["remaining"]) : "null"), \
-            (job in job_counters && "batch_limit_reached" in job_counters[job] ? numeric(job_counters[job]["batch_limit_reached"]) : "null")
+            (job in job_counters && "batch_limit_reached" in job_counters[job] ? numeric(job_counters[job]["batch_limit_reached"]) : "null"), \
+            (job in job_counters && "archive_bootstrap" in job_counters[job] ? numeric(job_counters[job]["archive_bootstrap"]) : "null"), \
+            (job in job_counters && "archive_files_remaining" in job_counters[job] ? numeric(job_counters[job]["archive_files_remaining"]) : "null"), \
+            (job in job_counters && "archive_remaining_bytes" in job_counters[job] ? numeric(job_counters[job]["archive_remaining_bytes"]) : "null")
         name_count = job in job_outcomes ? asorti(job_outcomes[job], names) : 0
         for (name_number = 1; name_number <= name_count; name_number++) {
             printf "%s%s:%.0f", (name_number > 1 ? "," : ""), quote(names[name_number]), job_outcomes[job][names[name_number]]

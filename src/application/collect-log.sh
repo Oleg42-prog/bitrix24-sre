@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
 
 export LC_ALL=C
@@ -7,6 +8,9 @@ umask 077
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 source "$script_dir/common.sh"
+source "$script_dir/../infrastructure/log-archives.sh"
+archives_options "$@"
+shift "$archives_option_count"
 
 usage() {
     printf '%s\n' \
@@ -16,12 +20,13 @@ usage() {
         'MAX_BYTES defaults to 8388608, maximum 67108864. Requires GNU awk.' \
         'Only timestamps, categories, numeric codes and slow-query measurements are saved.' \
         'Messages, stack traces, SQL, hostnames and paths from records are not copied.' \
-        'Renamed logs must remain readable in the same directory; compressed archives are not read.' \
+        'Ordinary mode follows an uncompressed renamed log; archive bootstrap is explicitly enabled.' \
         'Truncation/rewrite records a possible gap; identical rewritten prefixes may be undetectable.' \
         'Stack/body lines are counted as ignored; no timestamp is guessed for undated messages.' \
         'Recognized external Apache messages without dates are counted separately as undated.' \
         'A slow-query header split across batches waits until its measurements are complete.' \
         'Exit: 0 success, 2 unparsed lines, 75 lock held; other errors stop collection.'
+    archives_help
 }
 
 if (( $# == 1 )) && [[ "$1" == '--help' ]]; then
@@ -62,6 +67,7 @@ staging_dir=''
 state_temp=''
 
 cleanup() {
+    archives_cleanup
     if [[ -n "$staging_dir" && -d "$staging_dir" ]]; then
         rm -f -- "$staging_dir"/*.tsv
         rmdir -- "$staging_dir"
@@ -105,6 +111,7 @@ batch_name() {
 exec {current_fd}<"$source_path"
 current_fd_path="/proc/$$/fd/$current_fd"
 read -r current_device current_inode current_size < <(stat -Lc '%d %i %s' -- "$current_fd_path")
+archives_initialize
 
 if [[ -f "$checkpoint_path" ]]; then
     load_checkpoint "$checkpoint_path"
@@ -115,6 +122,7 @@ else
     generation=1
     device=$current_device
     inode=$current_inode
+    archives_initial_source
     offset=0
     anchor='-'
     save_checkpoint
@@ -131,6 +139,23 @@ while [[ -d "$data_dir/$(batch_name)" ]]; do
     (( offset > previous_offset )) || fail 'Committed batch does not advance its checkpoint.'
     save_checkpoint
 done
+
+archives_parse() {
+    TZ="$source_timezone" gawk \
+        -v kind="$kind" \
+        -v source_id="$source_id" \
+        -v source_timezone="$source_timezone" \
+        -v output_dir="$staging_dir" \
+        -v start_offset="$offset" \
+        -v last_complete="$last_complete" \
+        -f "$script_dir/parse-log.awk"
+}
+
+archives_prepare
+if (( archives_active )); then
+    archives_collect application
+    exit 0
+fi
 
 input_fd=$current_fd
 source_dir=$(dirname -- "$source_path")
@@ -198,6 +223,7 @@ if (( offset == source_size )) && [[ "$input_fd" != "$current_fd" ]]; then
         read -r candidate_device candidate_inode candidate_mtime < <(stat -Lc '%d %i %Y' -- "$candidate")
         [[ "$candidate_device $candidate_inode" != "$device $inode" ]] || continue
         [[ "$candidate_device $candidate_inode" != "$current_device $current_inode" ]] || continue
+        if archives_known_source "$candidate_device" "$candidate_inode"; then continue; fi
         (( candidate_mtime < previous_mtime )) || fail 'Additional rotations may contain unread records; collection stopped.'
     done
 
