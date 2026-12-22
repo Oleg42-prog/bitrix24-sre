@@ -42,12 +42,17 @@ function bucket(at) {
     return int((at - start_epoch) / step)
 }
 
-function read_http(line, fields, count, at, group, b, key, ordinal, quantile, rank, pass, size) {
+function valid_http(count, timestamp, status, duration, path) {
+    return (count == 3 || count == 4) && valid_time(timestamp) && status ~ /^[0-9]{3}$/ \
+        && duration ~ /^[0-9]+([.][0-9]+)?$/ \
+        && (count == 3 || path == "-" || (path ~ /^\// && path !~ /[?#[:space:][:cntrl:]]/))
+}
+
+function read_http(line, fields, count, at, group, b, key, quantile, rank, pass, path, slot) {
     for (pass = 1; pass <= 2; pass++) {
         while ((getline line < http_file) > 0) {
             count = split(line, fields, "\t")
-            if (count != 3 || !valid_time(fields[1]) || fields[2] !~ /^[0-9]{3}$/ \
-                || fields[3] !~ /^[0-9]+([.][0-9]+)?$/) {
+            if (!valid_http(count, fields[1], fields[2], fields[3], fields[4])) {
                 if (pass == 1) quality["http_malformed"]++
                 continue
             }
@@ -55,6 +60,7 @@ function read_http(line, fields, count, at, group, b, key, ordinal, quantile, ra
             at = epoch(fields[1])
             b = bucket(at)
             group = fields[2] ~ /^[23]/ ? "success" : (fields[2] ~ /^[45]/ ? "failure" : "other")
+            path = count == 4 && fields[4] != "-" ? fields[4] : ""
             if (pass == 1) {
                 http_count++
                 http_status[fields[2]]++
@@ -65,18 +71,43 @@ function read_http(line, fields, count, at, group, b, key, ordinal, quantile, ra
                 http_classes[key][b]++
                 if (http_first == "" || fields[1] < http_first) http_first = fields[1]
                 if (http_last == "" || fields[1] > http_last) http_last = fields[1]
+                if (path != "") {
+                    http_path_count++
+                    http_paths[path]++
+                    http_path_sums[path] += fields[3]
+                    http_path_max[path] = fields[3] + 0
+                    if (group == "failure") http_path_failures[path]++
+                    slot = (http_path_count - 1) % 20
+                    http_slowest[slot]["time"] = fields[1]
+                    http_slowest[slot]["status"] = fields[2]
+                    http_slowest[slot]["duration"] = fields[3]
+                    http_slowest[slot]["path"] = path
+                }
             } else {
                 http_seen[group]++
                 http_bucket_seen[group][b]++
+                if (path != "") http_path_seen[path]++
                 for (quantile = 50; quantile <= 99; quantile = quantile == 50 ? 95 : (quantile == 95 ? 99 : 100)) {
                     rank = int((http_groups[group] * quantile + 99) / 100)
                     if (http_seen[group] == rank) http_quantiles[group][quantile] = fields[3] + 0
                     rank = int((http_group_buckets[group][b] * quantile + 99) / 100)
                     if (http_bucket_seen[group][b] == rank) http_bucket_quantiles[group][quantile][b] = fields[3] + 0
+                    if (path != "") {
+                        rank = int((http_paths[path] * quantile + 99) / 100)
+                        if (http_path_seen[path] == rank) http_path_quantiles[path][quantile] = fields[3] + 0
+                    }
                 }
             }
         }
         close(http_file)
+    }
+    for (path in http_paths) {
+        if (http_paths[path] < 2) continue
+        http_repeated_paths[path] = 1
+        http_path_ranks["p95"][path] = http_path_quantiles[path][95]
+        http_path_ranks["mean"][path] = http_path_sums[path] / http_paths[path]
+        http_path_ranks["max"][path] = http_path_max[path]
+        http_path_ranks["count"][path] = http_paths[path]
     }
 }
 
@@ -200,7 +231,7 @@ function finish_native(group, at, name, metric, value, interval, weight) {
 }
 
 mode == "http" {
-    if (NF != 3 || !valid_time($1) || $2 !~ /^[0-9]{3}$/ || $3 !~ /^[0-9]+([.][0-9]+)?$/) {
+    if (!valid_http(NF, $1, $2, $3, $4)) {
         bad_http++
     } else if ($1 >= start_utc && $1 < end_utc) {
         print
@@ -411,7 +442,47 @@ function emit_http(b, group, group_number, q, classes, item, count, order, durat
             }
         }
     }
-    printf "]}}"
+    printf "]}"
+    emit_http_paths()
+    printf "}"
+}
+
+function compare_http_paths(left, left_value, right, right_value) {
+    if (left_value != right_value) return left_value > right_value ? -1 : 1
+    if (http_paths[left] != http_paths[right]) return http_paths[left] > http_paths[right] ? -1 : 1
+    return left < right ? -1 : (left > right ? 1 : 0)
+}
+
+function emit_http_paths(item, slot, count, rank_number, ranks, name, order, path, q) {
+    printf ",\"paths\":{\"count\":%.0f,\"missing\":%.0f,\"unique\":%.0f,\"repeated\":%.0f,\"slowest\":[", \
+        http_path_count, http_count - http_path_count, length(http_paths), length(http_repeated_paths)
+    count = http_path_count < 20 ? http_path_count : 20
+    for (item = 0; item < count; item++) {
+        slot = (http_path_count - item - 1) % 20
+        printf "%s{\"time\":%s,\"status\":%s,\"duration\":%s,\"path\":%s}", (item ? "," : ""), \
+            quote(http_slowest[slot]["time"]), quote(http_slowest[slot]["status"]), \
+            numeric(http_slowest[slot]["duration"]), quote(http_slowest[slot]["path"])
+    }
+    printf "],\"rankings\":{"
+    split("p95 mean max count", ranks, " ")
+    for (rank_number = 1; rank_number <= 4; rank_number++) {
+        name = ranks[rank_number]
+        count = name in http_path_ranks ? asorti(http_path_ranks[name], order, "compare_http_paths") : 0
+        printf "%s%s:[", (rank_number > 1 ? "," : ""), quote(name)
+        for (item = 1; item <= count && item <= 20; item++) {
+            path = order[item]
+            printf "%s{\"path\":%s,\"count\":%.0f,\"mean\":%s,\"max\":%s,\"failure_pct\":%s", \
+                (item > 1 ? "," : ""), quote(path), http_paths[path], \
+                numeric(http_path_sums[path] / http_paths[path]), numeric(http_path_max[path]), \
+                numeric(http_path_failures[path] / http_paths[path] * 100)
+            for (q = 50; q <= 99; q = q == 50 ? 95 : (q == 95 ? 99 : 100)) {
+                printf ",\"p%s\":%s", q, numeric(http_path_quantiles[path][q])
+            }
+            printf "}"
+        }
+        printf "]"
+    }
+    printf "}}"
 }
 
 function emit_availability(count, order, source_number, probe_number, source, probe, slot, from, to, key, state, reason, comma, run_from, run_to, run_state, run_reason, available, unavailable, unknown, emitted) {

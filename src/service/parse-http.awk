@@ -92,7 +92,7 @@ function reject(reason, record_offset) {
     printf "%.0f\t%s\n", record_offset, reason >> (output_dir "/rejected.tsv")
 }
 
-function consume(line, record_offset, fields, count, field_number, value, timestamp, status, duration, time_count, status_count, duration_count, normalized, target) {
+function consume(line, record_offset, fields, count, field_number, value, timestamp, status, duration, time_count, status_count, duration_count, normalized, target, path, path_count) {
     record_offset = start_offset + consumed
     consumed += length(line) + 1
     records++
@@ -111,6 +111,9 @@ function consume(line, record_offset, fields, count, field_number, value, timest
         } else if (value ~ /^rt=/) {
             duration = substr(value, 4)
             duration_count++
+        } else if (value ~ /^path=/) {
+            path = substr(value, 6)
+            path_count++
         }
     }
 
@@ -136,13 +139,16 @@ function consume(line, record_offset, fields, count, field_number, value, timest
         return
     }
 
+    sub(/[?#].*$/, "", path)
+    if (path_count != 1 || path !~ /^\// || path ~ /[[:space:][:cntrl:]]/) path = "-"
+
     target = output_dir "/" substr(normalized, 1, 10) ".tsv"
 
     if (previous_target != "" && previous_target != target) {
         close_output(previous_target)
     }
 
-    print normalized "\t" status "\t" duration >> target
+    print normalized "\t" status "\t" duration "\t" path >> target
     previous_target = target
     last_timestamp = normalized
     accepted++

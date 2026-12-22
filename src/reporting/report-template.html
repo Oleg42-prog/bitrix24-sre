@@ -8,6 +8,7 @@
 <style>
 :root{color-scheme:light;--ink:#172539;--muted:#637187;--line:#dfe6ef;--blue:#2563eb;--cyan:#0891b2;--red:#dc4b5d;--amber:#ba790d;--green:#16856a;--purple:#8755c9;--bg:#f3f6fa}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}button,select{font:inherit}header{background:#122238;color:#f3f7ff;padding:36px max(24px,calc((100vw - 1320px)/2)) 30px}.eyebrow{color:#9fb6d7;font-size:11px;font-weight:700;letter-spacing:.17em;text-transform:uppercase}h1{font-size:32px;line-height:1.2;margin:14px 0 12px;font-weight:650;letter-spacing:-.03em}.header-row{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}.period{font-size:15px;color:#cdd9ea}.generated{color:#9fb6d7;font-size:12px;margin-top:8px}.timezone{display:flex;gap:10px;align-items:center;font-size:12px;color:#cdd9ea}.timezone select{background:#21364f;border:1px solid #415570;color:white;padding:7px 12px;border-radius:8px}main{max-width:1368px;padding:0 24px 40px;margin:auto}nav{display:flex;gap:8px;padding:18px 0;flex-wrap:wrap}nav a{color:#3b506c;text-decoration:none;background:white;border:1px solid var(--line);border-radius:20px;padding:6px 13px;font-size:12px}nav a:hover{border-color:#8aa9de;color:var(--blue)}section{margin:16px 0 30px}h2{font-size:21px;letter-spacing:-.02em;margin:0 0 5px}h3{font-size:15px;margin:0;font-weight:650}.section-note{color:var(--muted);margin:0 0 16px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}.card{background:white;border:1px solid var(--line);border-radius:12px;padding:17px 19px;min-width:0}.card-label{font-size:12px;color:var(--muted)}.card-value{font-variant-numeric:tabular-nums;font-size:27px;line-height:1.3;font-weight:650;letter-spacing:-.04em;margin:5px 0;color:var(--ink)}.card-note{font-size:11px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:19px;min-width:0;overflow:hidden}.panel.full{grid-column:1/-1}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}.panel-note{color:var(--muted);font-size:11px;margin:4px 0 10px}.chart{display:block;width:100%;height:auto;overflow:visible}.chart text{fill:#738198;font:11px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:11px;color:#53637b;margin-top:3px}.legend-item{display:inline-flex;gap:6px;align-items:center}.swatch{display:inline-block;width:9px;height:9px;border-radius:3px;flex-shrink:0}.empty{padding:35px 16px;text-align:center;color:var(--muted);font-size:13px}.table-wrap{overflow-x:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}th{text-align:left;color:var(--muted);font-size:11px;font-weight:550;white-space:nowrap;border-bottom:1px solid var(--line);padding:10px 12px}td{padding:10px 12px;border-bottom:1px solid #edf1f6;vertical-align:top}tr:last-child td{border-bottom:none}td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}.number{text-align:right;white-space:nowrap}.badge{display:inline-block;border-radius:5px;background:#edf2f8;color:#53637b;font-size:11px;padding:2px 7px}.good{color:#106c56;background:#e8f5ef}.bad{color:#a32f40;background:#fcecef}.warn{color:#8c610e;background:#fff4dc}.source{font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin-top:4px}.selector{max-width:100%;padding:6px 10px;background:#f8fafd;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:12px}.hint{background:#eaf1fc;border:1px solid #d8e5fa;border-radius:9px;color:#405675;padding:11px 14px;font-size:12px;margin:14px 0}.muted{color:var(--muted)}details{background:white;border:1px solid var(--line);border-radius:12px;margin:16px 0;padding:17px 19px}summary{cursor:pointer;font-size:14px;font-weight:600}details .panel{border:none;padding:16px 0 0}footer{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.tooltip{position:fixed;z-index:20;background:#14243a;color:#eef4ff;border:1px solid #34465f;border-radius:9px;padding:10px 13px;font-size:11px;box-shadow:0 6px 24px #0d1a302e;pointer-events:none;max-width:310px}.tooltip-title{color:#a9bedb;margin-bottom:6px}.tooltip-row{display:flex;gap:18px;justify-content:space-between;margin:3px 0}.tooltip-row strong{font-weight:600;font-variant-numeric:tabular-nums}noscript{display:block;padding:20px;background:#fff4dc}.availability-timeline{display:block;width:100%;height:30px;margin:14px 0}.separator{height:1px;background:var(--line);margin:24px 0}.subtitle{font-size:13px;color:var(--muted);margin-top:20px}.metric-help{cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.path-button{border:0;background:none;color:var(--blue);padding:0;text-align:left;cursor:pointer;font:inherit;overflow-wrap:anywhere}.path-button:hover{text-decoration:underline}.path-button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.http-path{overflow-wrap:anywhere;white-space:normal}.path-sort{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.path-sort select{max-width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:white;color:var(--ink)}
 @media(max-width:850px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:27px}header{padding:26px 20px}main{padding:0 16px 30px}.panel{padding:15px}.card{padding:14px}.card-value{font-size:24px}}
 @media(max-width:440px){.cards{grid-template-columns:1fr}.period{font-size:13px}.panel-heading{align-items:flex-start}.timezone{width:100%}}
 @media print{body{background:white}header{background:white;color:#172539;padding:12px 0}.eyebrow,.period,.generated{color:#53637b}main{padding:0;max-width:none}nav,.timezone{display:none}.panel,.card,details{break-inside:avoid;box-shadow:none}.grid{grid-template-columns:1fr}.tooltip{display:none!important}h2{break-after:avoid}section{margin-bottom:20px}a{color:inherit;text-decoration:none}}
@@ -37,6 +38,8 @@ const content = document.getElementById("content");
 const navigation = document.getElementById("navigation");
 const tooltip = document.getElementById("tooltip");
 const zoneControl = document.getElementById("timezone");
+let selectedHttpRequest = null;
+let httpPathRanking = "p95";
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const numberFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 3});
 const preciseFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 4});
@@ -149,7 +152,7 @@ function badge(text, style = "") { return element("span", "badge " + style, text
 function series(group, name, title, factor = 1, color) {
     return {title, values: (metric(group, name)?.series || []).map(value => finite(value) ? value * factor : null), color};
 }
-function chart(parent, title, unit, input, note = "") {
+function chart(parent, title, unit, input, note = "", markerAt = null) {
     const root = panel(parent, title, note);
     const data = input.map((line, index) => ({...line, color: line.color || colors[index % colors.length]}));
     const values = data.flatMap(line => line.values.filter(finite));
@@ -189,6 +192,11 @@ function chart(parent, title, unit, input, note = "") {
         });
         svg.append(svgElement("path", {d: parts.join(" "), fill: "none", stroke: line.color, "stroke-width": 2.2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
     }
+    if (finite(markerAt) && markerAt >= report.start_epoch && markerAt < report.end_epoch) {
+        const marker = svgElement("line", {x1: x(markerAt), x2: x(markerAt), y1: top, y2: height - bottom, stroke: "#ba790d", "stroke-width": 2, "stroke-dasharray": "6 3"});
+        marker.append(svgElement("title", {}, "Выбранный запрос · " + time(markerAt)));
+        svg.append(marker);
+    }
     const cursor = svgElement("line", {x1: left, x2: left, y1: top, y2: height - bottom, stroke: "#93a5bd", "stroke-dasharray": "4 4", visibility: "hidden"});
     svg.append(cursor);
     svg.addEventListener("pointermove", event => {
@@ -226,6 +234,7 @@ function chart(parent, title, unit, input, note = "") {
         legend.append(entry);
     }
     root.append(legend);
+    if (finite(markerAt)) root.append(element("div", "panel-note", "Вертикальная отметка: выбранный запрос · " + time(markerAt) + ". Это отметка времени, а не значение перцентиля."));
     return root;
 }
 function cpuSeries() {
@@ -265,10 +274,16 @@ function httpSection() {
     const grid = element("div", "grid");
     root.append(grid);
     const source = report.http.series;
-    chart(grid, "Трафик", "запр./с", [{title: "Все запросы", values: source.rps}], "Нет сохраненных запросов в интервале — разрыв, а не доказанный нулевой трафик.");
-    chart(grid, "Длительность успешных запросов", "с", [
+    const selectedAt = selectedHttpRequest ? Date.parse(selectedHttpRequest.time) / 1000 : null;
+    chart(grid, "Трафик", "запр./с", [{title: "Все запросы", values: source.rps}], "Нет сохраненных запросов в интервале — разрыв, а не доказанный нулевой трафик.", selectedAt);
+    const success = chart(grid, "Длительность успешных запросов", "с", [
         {title: "p50", values: source.success_p50}, {title: "p95", values: source.success_p95}, {title: "p99", values: source.success_p99}
-    ], "Перцентили рассчитаны отдельно по исходным запросам каждого интервала.");
+    ], "Ответы 2xx / 3xx. Перцентили рассчитаны отдельно по исходным запросам каждого интервала.", /^[23]/.test(selectedHttpRequest?.status || "") ? selectedAt : null);
+    success.id = "http-latency-success";
+    const failure = chart(grid, "Длительность неуспешных запросов", "с", [
+        {title: "p50", values: source.failure_p50}, {title: "p95", values: source.failure_p95}, {title: "p99", values: source.failure_p99}
+    ], "Ответы 4xx / 5xx, включая 499. Перцентили рассчитаны отдельно по исходным запросам каждого интервала.", /^[45]/.test(selectedHttpRequest?.status || "") ? selectedAt : null);
+    failure.id = "http-latency-failure";
     chart(grid, "HTTP-коды", "запр./с", [
         {title: "2xx", values: source["2xx"], color: colors[0]}, {title: "3xx", values: source["3xx"], color: colors[1]},
         {title: "4xx", values: source["4xx"], color: colors[4]}, {title: "5xx", values: source["5xx"], color: colors[2]},
@@ -282,6 +297,57 @@ function httpSection() {
     latency.append(element("p", "panel-note", "Первая запись: " + time(report.http.first) + ". Последняя: " + time(report.http.last) + "."));
     const codes = panel(grid, "Распределение HTTP-кодов", "Проценты относятся к сохраненным запросам.", true);
     table(codes, ["Код", "Запросов", "Доля"], report.http.statuses.map(([code, count]) => [code, integer(count), pct(count / report.http.count * 100)]));
+    httpPaths(grid);
+}
+
+function httpPaths(grid) {
+    const paths = report.http.paths;
+    if (!paths) return;
+    const coverage = "Path сохранен у " + integer(paths.count) + " из " + integer(report.http.count) + " запросов периода. " + (paths.missing ? "Без path: " + integer(paths.missing) + "; они участвуют в общих графиках, но не в таблицах путей. Для старой истории нужно перечитать исходные HTTP-журналы." : "Query-параметры исключены; группировка по точному совпадению path.");
+    const slowest = panel(grid, "Топ-20 самых долгих запросов", coverage + " Нажмите path, чтобы отметить время запроса на графике.", true);
+    if (!paths.slowest.length) slowest.append(element("div", "empty", "Нет запросов с сохраненным path за выбранный период"));
+    else table(slowest, ["Path", "Время", "HTTP-код", "Длительность, с"], paths.slowest.map(request => {
+        const button = element("button", "path-button", request.path);
+        button.type = "button";
+        button.setAttribute("aria-label", "Показать время запроса " + request.path + " на графике");
+        button.addEventListener("click", () => {
+            selectedHttpRequest = request;
+            render();
+            const target = /^[45]/.test(request.status) ? "http-latency-failure" : /^[23]/.test(request.status) ? "http-latency-success" : "http";
+            document.getElementById(target).scrollIntoView({block: "center"});
+        });
+        return [button, time(request.time), request.status, fmt(request.duration)];
+    }));
+    if (selectedHttpRequest) {
+        slowest.append(element("p", "panel-note http-path", "Выбран: " + selectedHttpRequest.path + " · " + time(selectedHttpRequest.time) + " · HTTP " + selectedHttpRequest.status + " · " + fmt(selectedHttpRequest.duration, "с")));
+        const clear = element("button", "path-button", "Убрать отметку");
+        clear.type = "button";
+        clear.addEventListener("click", () => { selectedHttpRequest = null; render(); });
+        slowest.append(clear);
+    }
+    const grouped = panel(grid, "Повторяющиеся пути · топ-20", "Только path с двумя и более запросами: " + integer(paths.repeated) + " из " + integer(paths.unique) + " уникальных. Все HTTP-коды вместе; ошибки — 4xx / 5xx. Перцентили рассчитаны по отдельным запросам, не по средним. При малом количестве p95 / p99 близки к максимуму.", true);
+    const label = element("label", "path-sort", "Показать топ-20 по");
+    const select = element("select");
+    for (const [value, text] of [["p95", "p95"], ["mean", "Средней длительности"], ["max", "Максимальной длительности"], ["count", "Количеству запросов"]]) {
+        const option = element("option", "", text);
+        option.value = value;
+        select.append(option);
+    }
+    select.value = httpPathRanking;
+    label.append(select);
+    grouped.append(label);
+    const rows = element("div");
+    grouped.append(rows);
+    const update = () => {
+        rows.replaceChildren();
+        const ranking = paths.rankings[httpPathRanking];
+        if (!ranking.length) { rows.append(element("div", "empty", "Нет повторяющихся path за выбранный период")); return; }
+        table(rows, ["Path", "Запросов", "Среднее, с", "p50, с", "p95, с", "p99, с", "Максимум, с", "Ошибки"], ranking.map(path => [
+            element("span", "http-path", path.path), integer(path.count), fmt(path.mean), fmt(path.p50), fmt(path.p95), fmt(path.p99), fmt(path.max), pct(path.failure_pct)
+        ]));
+    };
+    select.addEventListener("change", () => { httpPathRanking = select.value; update(); });
+    update();
 }
 function availabilitySection() {
     if (report.role !== "portal") return;

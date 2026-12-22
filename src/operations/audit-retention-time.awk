@@ -14,8 +14,9 @@ function observe(value) {
 
 {
     if (mode == "http") {
-        if (NF != 3 || $2 !~ /^[0-9]{3}$/ || $3 !~ /^[0-9]+([.][0-9]+)?$/ \
-            || substr($1, 1, 10) != file_day) invalid = 1
+        if ((NF != 3 && NF != 4) || $2 !~ /^[0-9]{3}$/ || $3 !~ /^[0-9]+([.][0-9]+)?$/ \
+            || substr($1, 1, 10) != file_day \
+            || (NF == 4 && $4 != "-" && ($4 !~ /^\// || $4 ~ /[?#[:space:][:cntrl:]]/))) invalid = 1
         observe($1)
     } else if (mode == "events") {
         if ($1 != "E" || NF != 11 || $3 != source_id) invalid = 1
