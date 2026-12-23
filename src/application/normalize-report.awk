@@ -6,6 +6,8 @@ BEGIN {
     for (item in list) levels[list[item]] = 1
     split("uncaught_exception php_fatal php_parse php_warning php_deprecated php_notice worker_limit connection_limit timeout connection_refused connection_closed permission_denied deadlock crash startup shutdown tls other slow_query", list, " ")
     for (item in list) categories[list[item]] = 1
+    split("upstream_connect_timeout upstream_header_timeout upstream_read_timeout upstream_send_timeout upstream_timeout upstream_connection_refused upstream_connection_reset upstream_connection_closed upstream_connect_failed upstream_unavailable upstream_invalid_response upstream_header_too_large upstream_response_buffered upstream_tls_error client_body_buffered client_body_too_large client_header_too_large client_uri_too_long client_invalid_request client_timeout client_connection_closed request_rate_limited request_rate_delayed connection_rate_limited rate_limit_dry_run access_forbidden directory_index_forbidden file_not_found file_permission_denied rewrite_cycle auth_failure file_descriptor_limit disk_full memory_allocation_failed resolver_error tls_handshake_timeout tls_handshake_failed tls_certificate_error fastcgi_stderr fastcgi_script_not_found listen_bind_failed configuration_error configuration_reload", list, " ")
+    for (item in list) nginx_categories[list[item]] = 1
     split("msmtp syntax_warning syntax_error catdoc libpng_warning", list, " ")
     for (item in list) undated_categories[list[item]] = 1
 }
@@ -27,7 +29,8 @@ function integer(value) {
 
 function valid_event(item) {
     if (NF != 10 || !valid_time($1) || $2 != source_id || !($3 in log_kinds) \
-        || !($4 in levels) || !($5 in categories) || $10 !~ /^(-|MY-[0-9]{6}|AH[0-9]{5})$/) return 0
+        || !($4 in levels) || (!($5 in categories) && !($3 == "nginx_error" && $5 in nginx_categories)) \
+        || $10 !~ /^(-|MY-[0-9]{6}|AH[0-9]{5})$/) return 0
 
     if ($3 == "mysql_slow") {
         if ($5 != "slow_query" || !number($6) || !number($7) || !integer($8) || !integer($9)) return 0

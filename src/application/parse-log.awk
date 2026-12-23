@@ -127,7 +127,113 @@ function safe_level(line, fields, value) {
     return "unknown"
 }
 
+function nginx_message(line, result, position, char, quote, escaped) {
+    for (position = 1; position <= length(line); position++) {
+        char = substr(line, position, 1)
+
+        if (quote != "") {
+            if (escaped) escaped = 0
+            else if (char == "\\") escaped = 1
+            else if (char == quote) {
+                quote = ""
+                result = result "\""
+            }
+        } else if (char == "\"" || char == "'") {
+            quote = char
+            result = result "\""
+        } else if (char == "," && substr(line, position) ~ /^, (client|server|request|subrequest|upstream|host|referrer):/) {
+            break
+        } else {
+            result = result char
+        }
+    }
+
+    return tolower(result)
+}
+
+function nginx_category(line, lower, upstream) {
+    sub(/^[0-9]{4}[-\/][0-9]{2}[-\/][0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})?[[:space:]]+/, "", line)
+    sub(/^\[(emerg|alert|crit|error|warn|warning|notice|info|debug)\][[:space:]]*/, "", line)
+    sub(/^[0-9]+#[0-9]+:[[:space:]]*/, "", line)
+    sub(/^\*[0-9]+[[:space:]]+/, "", line)
+    lower = tolower(line)
+
+    if (lower ~ /^no "ssl_certificate" is defined for /) return "tls_certificate_error"
+    if (lower ~ /^fastcgi sent in stderr: /) {
+        if (lower ~ /^fastcgi sent in stderr: "(php message:[[:space:]]*)?php fatal error:/) return "php_fatal"
+        if (lower ~ /^fastcgi sent in stderr: "(php message:[[:space:]]*)?php parse error:/) return "php_parse"
+        if (lower ~ /^fastcgi sent in stderr: "(php message:[[:space:]]*)?php warning:/) return "php_warning"
+        if (lower ~ /^fastcgi sent in stderr: "(php message:[[:space:]]*)?php deprecated:/) return "php_deprecated"
+        if (lower ~ /^fastcgi sent in stderr: "(php message:[[:space:]]*)?php notice:/) return "php_notice"
+        if (lower ~ /^fastcgi sent in stderr: "primary script unknown([";[:space:]]|$)/) return "fastcgi_script_not_found"
+        return "fastcgi_stderr"
+    }
+
+    lower = nginx_message(line)
+    upstream = lower ~ /(^|[[:space:]])upstream([[:space:]:,]|$)/
+
+    if (lower ~ /worker_connections are not enough/) return "worker_limit"
+    if (lower ~ /too many open files|worker_connections exceed open file resource limit/) return "file_descriptor_limit"
+    if (lower ~ /no space left on device|disk quota exceeded/) return "disk_full"
+    if (lower ~ /cannot allocate memory|^could not allocate |^ngx_slab_alloc\(\) failed|^malloc\(\) failed/) return "memory_allocation_failed"
+    if (lower ~ /^bind\(\) .* failed/) return "listen_bind_failed"
+    if (lower ~ /^(limiting requests|delaying request|limiting connections), dry run([,[:space:]]|$)/) return "rate_limit_dry_run"
+    if (lower ~ /^limiting requests([,[:space:]]|$)/) return "request_rate_limited"
+    if (lower ~ /^delaying request([,[:space:]]|$)/) return "request_rate_delayed"
+    if (lower ~ /^limiting connections([,[:space:]]|$)/) return "connection_rate_limited"
+    if (lower ~ /^an upstream response is buffered to a temporary file/) return "upstream_response_buffered"
+    if (lower ~ /^a client request body is buffered to a temporary file/) return "client_body_buffered"
+
+    if (upstream && lower ~ /(^|[[:space:]])(ssl|tls)([[:space:]:]|$)|(^|[[:space:]])ssl_[a-z0-9_]+\(\)/) return "upstream_tls_error"
+    if (lower ~ /ssl handshak/ && lower ~ /timed out/) return "tls_handshake_timeout"
+    if (lower ~ /^cannot load certificate|^ssl_ctx_use_(certificate|privatekey)|^client ssl certificate verify error|^client sent no required ssl certificate/) return "tls_certificate_error"
+    if (lower ~ /^ssl_do_handshake\(\) failed|^peer closed connection in ssl handshake|^ssl handshak.*failed/) return "tls_handshake_failed"
+    if (lower ~ /^client (prematurely )?closed connection/) return "client_connection_closed"
+
+    if (upstream) {
+        if (lower ~ /timed out/) {
+            if (lower ~ /while connecting to upstream/) return "upstream_connect_timeout"
+            if (lower ~ /while reading response header from upstream/) return "upstream_header_timeout"
+            if (lower ~ /while sending (request|to upstream)/) return "upstream_send_timeout"
+            if (lower ~ /while reading (upstream|response body from upstream)/) return "upstream_read_timeout"
+            return "upstream_timeout"
+        }
+        if (lower ~ /connection refused/) return "upstream_connection_refused"
+        if (lower ~ /connection reset by peer/) return "upstream_connection_reset"
+        if (lower ~ /^upstream prematurely closed connection|^upstream closed connection/) return "upstream_connection_closed"
+        if (lower ~ /^no live upstreams|^upstream server temporarily disabled/) return "upstream_unavailable"
+        if (lower ~ /^upstream sent too big header/) return "upstream_header_too_large"
+        if (lower ~ /^upstream sent (invalid|no valid|duplicate|more data than specified)/) return "upstream_invalid_response"
+        if (lower ~ /^connect\(\) .*failed|^connect\(\) failed/) return "upstream_connect_failed"
+    }
+
+    if (lower ~ /^client intended to send too large (body|chunked body)|^client sent too large (body|request body)/) return "client_body_too_large"
+    if (lower ~ /^client sent too (large|long) header/) return "client_header_too_large"
+    if (lower ~ /^client sent too long (uri|request line)/) return "client_uri_too_long"
+    if (lower ~ /^client sent (invalid|no |http\/|plain http|too many header)/) return "client_invalid_request"
+    if (lower ~ /^client timed out/) return "client_timeout"
+    if (lower ~ /connection reset by peer|broken pipe/ && lower ~ /while (reading client|reading request|sending to client|keepalive)/) return "client_connection_closed"
+    if (lower ~ /^directory index of .* is forbidden/) return "directory_index_forbidden"
+    if (lower ~ /^access forbidden by rule/) return "access_forbidden"
+    if (lower ~ /^(open|openat|stat|lstat)\(\) .*failed \([0-9]+: no such file or directory\)/ \
+        || lower ~ /^"" is not found \([0-9]+: no such file or directory\)/) return "file_not_found"
+    if (lower ~ /^(open|openat|stat|lstat|mkdir|unlink|rename)\(\) .*failed \([0-9]+: permission denied\)/) return "file_permission_denied"
+    if (lower ~ /^rewrite or internal redirection cycle/) return "rewrite_cycle"
+    if (lower ~ /^user "" was not found|^user "": password mismatch|^no user\/password was provided for basic authentication|^auth request unexpected status:/) return "auth_failure"
+    if (lower ~ /^no resolver defined to resolve | could not be resolved \(|^host not found in upstream/) return "resolver_error"
+    if (lower ~ /^unknown directive |^invalid number of arguments |^unexpected (""|end of file).* in |^"" directive (is not allowed here|is duplicate)|^invalid value .*directive/) return "configuration_error"
+    if (lower ~ /^reconfiguring([[:space:]]|$)|^signal 1 \(sighup\) received.*reconfiguring/) return "configuration_reload"
+    if (lower ~ /^start worker process(es| [0-9]+)|^nginx\/[0-9]|^using the .* event method/) return "startup"
+    if (lower ~ /^gracefully shutting down|^exiting$|^exit$|^signal (3|15) .*received.*(exiting|shutting down)/) return "shutdown"
+    if (lower ~ /^(worker |master |cache manager |cache loader )?process [0-9]+ exited on signal (4|6|7|8|11)([^0-9]|$)/) return "crash"
+    if (lower ~ /^connect\(\) failed .*connection refused/) return "connection_refused"
+    if (lower ~ /^(recv|readv|send|sendfile|writev)\(\) failed .*connection reset by peer/) return "connection_closed"
+    if (lower ~ /^ssl(_[a-z0-9_]+\(\))? .*failed|^ssl_read\(\) failed|^ssl_write\(\) failed/) return "tls"
+    return "other"
+}
+
 function category(line, lower) {
+    if (kind == "nginx_error") return nginx_category(line)
     lower = tolower(line)
 
     if (lower ~ /uncaught_exception/) return "uncaught_exception"
